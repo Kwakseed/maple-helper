@@ -823,7 +823,7 @@ const ENGINE = (() => {
       p[g] = ok.reduce((s, r) => s + r.p, 0); hits[g] = ok;
     }
     if (!(p[3] > 0)) return { err: '이 목표는 나올 수 없는 조합입니다. 부위에 없는 옵션이거나 기준이 너무 높습니다.' };
-    const M = CUBE[kind], C = cubeCost(kind, lv), arg = { cost: C, up: M.up, pity: M.pity, p, start, free: Math.max(0, Math.min(2000, Math.round(num(o.free)))) }, sol = cubeSolve(arg);
+    const M = CUBE[kind], C = cubeCost(kind, lv), arg = { cost: C, up: o.miracle ? M.up.map(x => x * 2) : M.up, pity: M.pity, p, start, free: Math.max(0, Math.min(2000, Math.round(num(o.free)))) }, sol = cubeSolve(arg);
     const R = rng(20261228), runs = [], by = [0, 0, 0, 0]; for (let i = 0; i < 6000; i++) { const r = cubeRun(arg, R); runs.push(r.meso); by[r.grade]++; } runs.sort((a, b) => a - b);
     let w = 0, gain = 0; const mix = [];
     for (let g = 0; g <= 3; g++) if (p[g] > 0 && by[g]) for (const r of hits[g]) { const q = by[g] / 6000 * r.p / p[g]; w += q; gain += q * (r.boss / now - 1); mix.push({ key: r.key, share: q, gain: r.boss / now - 1 }); }
@@ -838,10 +838,56 @@ const ENGINE = (() => {
       .concat(mine.filter(c => cost(c) > 0).map(c => { const r = bestPlace(B, c, def); return r && r.bossGain > .0005 ? { slot: c.slot, name: c.name, star: c.star, spec: '내가 넣은 매물', price: cost(c), gain: r.bossGain, cand: c } : null; }).filter(Boolean));
     const can = list.filter(a => a.price <= meso).sort((a, b) => b.gain - a.gain), next = list.filter(a => a.price > meso).sort((a, b) => a.price - b.price)[0] || null;
     const c = can.length ? bestCombo(B, can.map(a => a.cand), meso, def, 150) : null;
-    return { can, next, combo: c && Object.keys(c.placed).length ? c : null };
+    return { can, next, far: list.filter(a => a.price > meso), combo: c && Object.keys(c.placed).length ? c : null };
   }
 
-  return { partOf, isWeap, cubeGoal, cubeOnce, cubeVersus, cubeSolve, cubeRun, cubeDist, matchPlan, CUBE, num, CLASS, zero, add, readLine, readLines, itemDelta, itemPots, buildState, applyDelta, power, evaluate, bestPlace, bestCombo, cost, diagnose, unitValues, parseListing, parseListings, parsePrice, guess, starGain, maxStar, itemInfo, ITEMS, alternatives, fitted, SPEC, addGrade, setCounts, setOf, SETS, BOSS, TIER, ORDER, levelPoints, tierOf, slotsFor, STAGE, HEXA, FRAG, hexaLevels, hexaPower, hexaNext, hexaRef, fragUsed, starCost, SYM, BUFFS, baseBuffs, buffed, buffRate, FIELD, levelRate, forceRate, forces, bossRate, specOrder };
+  /* ───────── 스타포스 탭 ─────────
+     확률: 2026-03-19 개편(스타캐치 보정 상시 적용, 실패 시 유지) 뒤 값. 파괴되면 흔적에 직전 성이 남고, 같은 장비와 메소로 그 성까지 복구하거나 같은 장비 1개로 12성부터 다시 올린다.
+     복구 메소: 나무위키 표(2026-12-27 판, 250제 기준 억). 레벨에 따라 (레벨/250)^3배. 이벤트 효과: 썬데이 메이플 2026-12-13, 12-27 회차. 2026-12-28 확인.
+     17·18·22성 기대 비용을 메이플스펙업 표(12성 시작, 예비 1억)와 맞춰 봄 */
+  const ST_P = [95, 90, 85, 85, 80, 75, 70, 65, 60, 55, 50, 45, 40, 35, 30, 30, 30, 15, 15, 15, 30, 15].map(x => x * 1.05 / 100);
+  const ST_X = { 15: .02055, 16: .02055, 17: .0674, 18: .0674, 19: .08425, 20: .10275, 21: .126375 }, ST_D = { ...SF_D, 20: 200, 21: 125 };
+  const ST_FIX = { 15: 8.46, 16: 20.4, 17: 34.5, 18: 78.3, 19: 130, 20: 229, 21: 288 }, ST_NEED = s => s <= 18 ? 1 : s <= 20 ? 2 : 3;
+  const starTry = (lv, s) => { const L = Math.floor(lv / 10) * 10; return (s < 10 ? 1000 + L ** 3 * (s + 1) / 36 : 1000 + L ** 3 * Math.pow(s + 1, 2.7) / ST_D[s]) / 1e8; };
+  /* ev: {sale 비용 30%, safe 파괴 30% 감소, fix 복구 메소 20%, plus 10성 이하 1+1, sure 5·10·15성 100%}, guard·back: auto|off|on, auto|12|same */
+  function starPlan({ lv, from, to, spare = 0, ev = {}, guard = 'auto', back = 'auto' }) {
+    const L = Math.floor(lv / 10) * 10, st = [], V = []; for (let s = to; s <= to + 2; s++) V[s] = { c: 0, b: 0, n: 0, sp: 0 };
+    const M = {};
+    for (let s = Math.min(from, 12); s < to; s++) {
+      const base = starTry(lv, s), pay = base * (ev.sale ? .7 : 1), p = ev.sure && [5, 10, 15].includes(s) ? 1 : ST_P[s], x = p === 1 ? 0 : (ST_X[s] || 0) * (ev.safe ? .7 : 1), o = { s, pay, p, x, guard: false, back: null };
+      if (x) {
+        const full = { need: ST_NEED(s), meso: ST_FIX[s] * (L / 250) ** 3 * (ev.fix ? .8 : 1) }; full.cost = full.need * spare + full.meso;
+        let re = spare, reB = 0, reN = 0, reS = 1; for (let i = 12; i < s; i++) { re += M[i].c; reB += M[i].b; reN += M[i].n; reS += M[i].sp; }
+        const same = back === 'same' || (back === 'auto' && full.cost <= re), D = same ? full.cost : re;
+        const cBoom = (pay + x * D) / p, cSafe = (pay + 2 * base) / p, g = s <= 17 && (guard === 'on' || (guard === 'auto' && cSafe < cBoom));
+        o.back = same ? 'same' : '12'; o.full = full;
+        if (g) { o.guard = true; o.pay = pay + 2 * base; o.x = 0; M[s] = { c: cSafe, b: 0, n: 1 / p, sp: 0 }; }
+        else M[s] = { c: cBoom, b: x * (1 + (same ? 0 : reB)) / p, n: (1 + x * (same ? 0 : reN)) / p, sp: x * (same ? full.need : reS) / p };
+      } else M[s] = { c: pay / p, b: 0, n: 1 / p, sp: 0 };
+      st[s] = { ...o, ...M[s] };
+    }
+    /* 1+1이면 10성 이하 성공 때 두 단계가 오른다 */
+    const route = []; let c = 0, b = 0, n = 0, sp = 0; for (let s = from; s < to; s += ev.plus && s <= 10 ? 2 : 1) { route.push(st[s]); c += st[s].c; b += st[s].b; n += st[s].n; sp += st[s].sp; }
+    return { cost: c, boom: b, tries: n, spares: sp, route, st, from, to, spare, plus: !!ev.plus };
+  }
+  function starRun(T, R = Math.random) {
+    let s = T.from, c = 0, n = 0, boom = 0, sp = 0;
+    while (s < T.to) { const o = T.st[s]; n++; c += o.pay; const r = R();
+      if (r < o.p) s += T.plus && s <= 10 ? 2 : 1;
+      else if (r < o.p + o.x) { boom++; if (o.back === 'same') { sp += o.full.need; c += o.full.cost; } else { sp++; c += T.spare; s = 12; } } }
+    return { n, meso: c, boom, spares: sp };
+  }
+  /* 확률로 바로 구하기 어려운 분포(중앙값, 상위 10%, 한 번도 안 터질 확률)는 고정된 난수로 돌려서 구한다 */
+  function starSpread(T, N = 6000) { const R = rng(20261228), a = []; let z = 0; for (let i = 0; i < N; i++) { const r = starRun(T, R); a.push(r.meso); if (!r.boom) z++; } a.sort((x, y) => x - y); return { half: a[N >> 1], bad: a[Math.floor(N * .9)], clean: z / N }; }
+  const starLv = it => num(it.item_base_option?.base_equipment_level) || itemInfo(it.item_name)?.lv || 0;
+  /* 직접 강화할 수 있는 장비: 도전자 장비(버닝으로 성장), 무기·보조무기, 슈페리얼, 스타포스가 없는 부위는 뺀다 */
+  const starable = it => (/^(모자|상의|하의|신발|장갑|망토|벨트|어깨장식|얼굴장식|눈장식|귀고리|펜던트2?|기계 심장)$/.test(it.slot) || (/^반지/.test(it.slot) && !num(it.special_ring_level) && !!(setOf(it.item_name) || itemInfo(it.item_name)))) && !/^도전자의|타일런트/.test(it.item_name) && Math.min(22, maxStar(starLv(it))) > num(it.starforce);
+  const starDealt = (B, it, to, def) => power(applyDelta(B.S, starGain(starLv(it), num(it.starforce), to)), def).boss / power(B.S, def).boss - 1;
+
+  /* 지금 돈으로는 못 사지만, 모아서 사면 딜 1%당 값이 1할 넘게 싼 아이템. 두 배 반 넘게 비싼 것은 권하지 않는다 */
+  const saveFor = (V, m, g) => V.far.filter(a => a.price <= Math.max(30, m * 2.5) && a.price / a.gain * 1.1 < m / g).sort((a, b) => a.price / a.gain - b.price / b.gain)[0] || null;
+
+  return { saveFor, starPlan, starRun, starSpread, starable, starLv, starDealt, partOf, isWeap, cubeGoal, cubeOnce, cubeVersus, cubeSolve, cubeRun, cubeDist, matchPlan, CUBE, num, CLASS, zero, add, readLine, readLines, itemDelta, itemPots, buildState, applyDelta, power, evaluate, bestPlace, bestCombo, cost, diagnose, unitValues, parseListing, parseListings, parsePrice, guess, starGain, maxStar, itemInfo, ITEMS, alternatives, fitted, SPEC, addGrade, setCounts, setOf, SETS, BOSS, TIER, ORDER, levelPoints, tierOf, slotsFor, STAGE, HEXA, FRAG, hexaLevels, hexaPower, hexaNext, hexaRef, fragUsed, starCost, SYM, BUFFS, baseBuffs, buffed, buffRate, FIELD, levelRate, forceRate, forces, bossRate, specOrder };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE;
 </script>
@@ -903,15 +949,17 @@ const eok=v=>v>=100?Math.round(v)+'억':(+v.toFixed(v>=10?1:2))+'억';
 const cpText=v=>v>=1e8?(v/1e8).toFixed(2)+'억':Math.round(v/1e4).toLocaleString()+'만';
 const pc=(v,p=true)=>(v>=0&&p?'+':'')+(v*100).toFixed(2)+'%';
 /* 매물, 최저가, 보정값, 격파 기록은 캐릭터마다 따로 저장한다(본캐와 부캐가 섞이지 않게) */
-const PER=['cands','quick','fix','opt','done','budget','hexa','prices','cube'];
+const PER=['cands','quick','fix','opt','done','budget','hexa','prices','cube','star'];
 const cs={get:(k,d)=>store.get(`@${A.who}.${k}`,d),set:(k,v)=>store.set(`@${A.who}.${k}`,v),del:k=>store.del(`@${A.who}.${k}`)};
-function become(who){A.who=who;A.cands=cs.get('cands',[]);A.quick=cs.get('quick',{});A.fix=cs.get('fix',{});A.opt={def:380,...cs.get('opt',{})};A.done=new Set(cs.get('done',[]));A.budget=cs.get('budget','');A.hexaFix=cs.get('hexa',{});A.prices=cs.get('prices',{});A.cube=cs.get('cube',null);A.form=null;A.sel=null}
+function become(who){A.who=who;A.cands=cs.get('cands',[]);A.quick=cs.get('quick',{});A.fix=cs.get('fix',{});A.opt={def:380,...cs.get('opt',{})};A.done=new Set(cs.get('done',[]));A.budget=cs.get('budget','');A.hexaFix=cs.get('hexa',{});A.prices=cs.get('prices',{});A.cube=cs.get('cube',null);A.star=cs.get('star',null);A.form=null;A.sel=null}
 {const n=store.get('nick','');for(const k of PER){const v=store.get(k,null);if(v!=null){if(n&&store.get(`@${n}.${k}`,null)==null)store.set(`@${n}.${k}`,v);store.del(k)}}}
 const A={key:store.get('key',''),raw:null,B:null,sample:false,tab:'plan',time:null};become('');
 function say(t,err){const m=$('#msg');m.textContent=t||'';m.className=t?(err?'on err':'on'):''}
 
 /* 공식 API 호출: 개발 단계 키는 초당 5건까지라 간격을 둔다 */
 const API='https://open.api.nexon.com/maplestory/v1';let last=0;
+/* 중계 서버(Cloudflare Workers) 주소. 비워 두면 각자 자기 키를 넣어야 한다. 키는 서버에만 있고 이 파일에는 적지 않는다 */
+const RELAY='';
 const ERR={OPENAPI00003:'캐릭터 식별자가 맞지 않습니다. 닉네임을 다시 확인하세요.',OPENAPI00004:'닉네임을 찾지 못했습니다. 띄어쓰기와 철자를 확인하세요.',OPENAPI00005:'API 키가 맞지 않습니다. 넥슨 Open API에서 메이플스토리용 키를 다시 복사하세요.',OPENAPI00007:'오늘 호출량(개발 단계 1,000건)을 다 썼거나 너무 빨리 불렀습니다. 잠시 뒤 다시 시도하세요.',OPENAPI00009:'넥슨이 데이터를 준비하는 중입니다. 잠시 뒤 다시 시도하세요.',OPENAPI00010:'게임 점검 중에는 불러올 수 없습니다.',OPENAPI00011:'Open API 점검 중에는 불러올 수 없습니다.'};
 async function call(path,q){
   const wait=Math.max(0,last+230-Date.now());last=Date.now()+wait;if(wait)await new Promise(r=>setTimeout(r,wait));
@@ -920,17 +968,27 @@ async function call(path,q){
   if(!r.ok){const e=new Error(ERR[j.error?.name]||j.error?.message||`오류 ${r.status}`);e.code=j.error?.name;throw e}
   return j;
 }
+const RERR={OPENAPI00007:'이 페이지가 오늘 쓸 수 있는 조회 횟수를 다 썼거나 지금 사람이 몰렸습니다. 잠시 뒤 다시 시도하거나, 아래에 본인 API 키를 넣으면 바로 쓸 수 있습니다.',RELAY_BUSY:'짧은 시간에 너무 많이 불러왔습니다. 한 시간쯤 뒤 다시 시도하거나, 아래에 본인 API 키를 넣어 주세요.'};
+/* 키가 없는 방문자는 중계 서버로 한 번에 받는다. 같은 캐릭터는 15분 동안 받아 둔 것을 다시 쓴다 */
+async function relay(nick){
+  const c=store.get('last',null);if(c&&c.nick===nick&&Date.now()-c.t<9e5)return c;
+  let r;try{r=await fetch(`${RELAY}/character?${new URLSearchParams({name:nick})}`)}catch{throw Object.assign(new Error('조회 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도하거나, 아래에 본인 API 키를 넣어 주세요.'),{ask:1})}
+  const j=await r.json().catch(()=>({})),n=j.error?.name;
+  if(!r.ok||!j.raw){const own=['OPENAPI00003','OPENAPI00004','OPENAPI00009','OPENAPI00010','OPENAPI00011'].includes(n);throw Object.assign(new Error(own?ERR[n]:RERR[n]||'조회 서버에 문제가 있습니다. 잠시 뒤 다시 시도하거나, 아래에 본인 API 키를 넣어 주세요.'),{ask:!own})}
+  const d={nick,t:Date.now(),raw:j.raw,miss:j.miss||[]};if(!d.miss.length)store.set('last',d);return d;
+}
 async function load(nick){
-  if(!A.key){view('setup');return}
+  if(!A.key&&!RELAY){view('setup');return}
   $('#go').disabled=true;say('캐릭터 정보를 불러오는 중입니다.');
   try{
-    const {ocid}=await call('id',{character_name:nick});const raw={},miss=[];
-    for(const [k,p,must] of [['basic','character/basic',1],['stat','character/stat',1],['item','character/item-equipment',1],['symbol','character/symbol-equipment'],['hyper','character/hyper-stat'],['hexaStat','character/hexamatrix-stat'],['hexa','character/hexamatrix'],['other','character/other-stat'],['set','character/set-effect'],['scheduler','scheduler/character-state']]){
+    let raw={},miss=[],time=new Date();
+    if(!A.key){const d=await relay(nick);raw=d.raw;miss=d.miss;time=new Date(d.t)}
+    else{const {ocid}=await call('id',{character_name:nick});for(const [k,p,must] of [['basic','character/basic',1],['stat','character/stat',1],['item','character/item-equipment',1],['symbol','character/symbol-equipment'],['hyper','character/hyper-stat'],['hexaStat','character/hexamatrix-stat'],['hexa','character/hexamatrix'],['other','character/other-stat'],['set','character/set-effect'],['scheduler','scheduler/character-state']]){
       try{raw[k]=await call(p,{ocid})}catch(e){if(must)throw e;raw[k]=null;if(k!=='scheduler')miss.push(k)}
-    }
-    become(nick);A.raw=raw;A.sample=false;A.time=new Date();store.set('nick',nick);rebuild();
+    }}
+    become(nick);A.raw=raw;A.sample=false;A.time=time;store.set('nick',nick);rebuild();
     say(miss.length?'일부 정보를 받지 못해 주스탯 분해가 부정확할 수 있습니다. 계산 보정 탭을 확인하세요.':'');view('app');
-  }catch(e){say(e.message,true);if(e.code==='OPENAPI00005')view('setup')}finally{$('#go').disabled=false}
+  }catch(e){say(e.message,true);if(e.code==='OPENAPI00005'||e.ask)view('setup')}finally{$('#go').disabled=false}
 }
 function rebuild(){A.B=ENGINE.buildState(A.raw,A.fix);A.goal=A.opt.goal||(A.B.cp<1e8?'b100':'gm');A.diag=ENGINE.diagnose(A.B,A.opt.def,A.goal)}
 /* 6차 레벨: API 값에 직접 고친 값을 덮는다. 미하일이 아니거나 정보가 없으면 null */
@@ -942,17 +1000,21 @@ const adj=()=>A.opt.adj??(A.B?.S.clsName==='미하일'?1.09:1);
 /* 화면 */
 function view(v){A.view=v;v==='setup'?setup():app()}
 function setup(){
-  $('#main').innerHTML=`<section class="setup"><h2>API 키를 한 번만 등록하면 됩니다</h2><p class="mute">키는 이 컴퓨터의 브라우저에만 저장되고 넥슨 서버로만 전송됩니다. 다른 사람이나 채팅창에 붙여넣지 마세요.</p>
+  const own=`<p class="mute">키는 이 컴퓨터의 브라우저에만 저장되고 넥슨 서버로만 전송됩니다. 다른 사람이나 채팅창에 붙여넣지 마세요.</p>
   <ol><li><a href="https://openapi.nexon.com/ko/my-application/" target="_blank" rel="noopener">넥슨 Open API</a>에 게임 계정으로 로그인합니다.</li><li>애플리케이션 등록에서 게임은 메이플스토리, 타입은 개발 단계를 고릅니다.</li><li>발급된 키를 아래에 붙여넣습니다.</li></ol>
   <form id="keyform"><div class="keyrow"><input id="key" type="password" placeholder="API 키" aria-label="API 키" value="${esc(A.key)}" autocomplete="off"><button class="main">키 저장</button></div>
-  <label class="check"><input type="checkbox" id="keep" checked> 다음에도 쓰도록 이 브라우저에 저장</label></form>
-  <button id="demo">키 없이 예시 캐릭터로 둘러보기</button>${A.key?' <button class="text" id="forget">저장된 키 지우기</button>':''}</section>`;
+  <label class="check"><input type="checkbox" id="keep" checked> 다음에도 쓰도록 이 브라우저에 저장</label></form>`,forget=A.key?' <button class="text" id="forget">저장된 키 지우기</button>':'';
+  $('#main').innerHTML=RELAY?`<section class="setup"><h2>위에 닉네임을 입력하고 불러오기를 누르세요</h2><p>API 키가 없어도 됩니다. 닉네임은 이 페이지의 조회 서버를 거쳐 넥슨으로 전송되고, 받은 결과는 15분 동안 다시 씁니다.</p>
+  <button id="demo">예시 캐릭터로 둘러보기</button>
+  <h3>내 API 키로 쓰기</h3><p>넣지 않아도 됩니다. 조회 횟수가 다 찼을 때도 쓸 수 있고, 이번 주 보스 처치 기록은 본인 키로 불러올 때만 보입니다.</p>${own}${forget}</section>`
+  :`<section class="setup"><h2>API 키를 한 번만 등록하면 됩니다</h2>${own}
+  <button id="demo">키 없이 예시 캐릭터로 둘러보기</button>${forget}</section>`;
   $('#keyform').onsubmit=e=>{e.preventDefault();A.key=$('#key').value.trim();$('#keep').checked?store.set('key',A.key):store.del('key');if(!A.key)return say('API 키를 입력하세요.',true);const n=$('#nick').value.trim();n?load(n):say('키를 저장했습니다. 위에 닉네임을 입력하고 불러오기를 누르세요.')};
   $('#demo').onclick=()=>{become('예시');A.raw=SAMPLE;A.sample=true;A.time=null;rebuild();say('예시 캐릭터입니다. 실제 인물이 아닌 가상 데이터입니다.');view('app')};
   if($('#forget'))$('#forget').onclick=()=>{A.key='';store.del('key');say('저장된 키를 지웠습니다.');setup()};
 }
 const GRID=['반지4','','모자','','엠블렘','반지3','펜던트2','얼굴장식','','뱃지','반지2','펜던트','눈장식','귀고리','훈장','반지1','무기','상의','어깨장식','보조무기','포켓 아이템','벨트','하의','장갑','망토','','','신발','','기계 심장'];
-const TABS=[['plan','무엇부터'],['order','스펙업 순서'],['hexa','6차 스킬'],['alt','대체 아이템'],['cube','큐브'],['shop','매물 비교'],['boss','보스와 티어'],['calib','계산 보정']];
+const TABS=[['plan','무엇부터'],['order','스펙업 순서'],['hexa','6차 스킬'],['alt','대체 아이템'],['cube','큐브'],['star','스타포스'],['shop','매물 비교'],['boss','보스와 티어'],['calib','계산 보정']];
 function app(){
   const {S,items,cp}=A.B,b=A.raw.basic,by=Object.fromEntries(items.map(i=>[i.slot,i])),dg=Object.fromEntries(A.diag.map(d=>[d.slot,d]));
   $('#main').innerHTML=`<aside><div class="who"><b>${esc(b.character_name)}</b><span class="mute">${esc(b.world_name)}, ${esc(b.character_class)}</span></div>
@@ -971,7 +1033,7 @@ function detail(){
   $('#detail').innerHTML=`<b>${esc(i.item_name)}</b> <span class="mute">${esc(i.slot)}${+i.starforce?`, ${i.starforce}성`:''}${ENGINE.addGrade(i,A.B.S.cls)?`, 추옵 ${Math.round(ENGINE.addGrade(i,A.B.S.cls))}급`:''}</span>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px"><div>잠재능력${ul(p.pot)}</div><div>에디셔널${ul(p.adi)}</div></div><p style="margin-top:10px">목표: ${esc(d?.label||'-')}</p>`;
 }
-const pane=()=>({plan,order,hexa,alt,cube,shop,boss,calib})[A.tab]();
+const pane=()=>({plan,order,hexa,alt,cube,star,shop,boss,calib})[A.tab]();
 /* 무엇부터 탭에서 최저가만 적은 부위: 목표 옵션을 갖춘 매물로 본다 */
 const quickKey=d=>`${A.goal}|${d.slot}`,quick=()=>A.diag.filter(d=>d.cand&&ENGINE.num(A.quick[quickKey(d)])>0).map(d=>({...d.cand,price:ENGINE.num(A.quick[quickKey(d)]),quick:quickKey(d)}));
 const all=()=>A.cands.concat(quick());
@@ -1013,7 +1075,7 @@ function order(){
     const opened=base.filter(([b,x])=>x*prev<1&&x*(1+r.total)>=1).map(([b])=>b.id);prev=1+r.total;let line='';if(bud&&!cut&&r.over){cut=true;line=`<tr class="cutline"><td colspan="5">예산 ${eok(bud)}은 여기까지입니다. 아래는 메소가 더 생기면 볼 차례입니다</td></tr>`}
     const sub=[r.kind,r.text,r.frag?`조각 ${r.frag.toLocaleString()}개`:'',r.boom>.005?`평균 ${r.boom.toFixed(2)}번 터짐(예비 아이템 값 별도)`:'',r.short||'',r.wait?`${r.wait} 사는 편이 쌈`:'',r.rough?'상승폭 어림':'',r.note||''].filter(Boolean).map(esc).join(', ');
     return `${line}<tr${cut?' class="over"':''}><td><b>${esc(r.name)}</b>${r.from!=null?` ${r.from}→${r.to}`:''}<span class="sub">${sub}</span>${opened.length?`<span class="sub good">여기까지 하면 ${opened.map(esc).join(', ')} 솔로 컷</span>`:''}</td><td class="n">${r.id&&!r.mine?`<input class="price" data-p="${esc(r.id)}" inputmode="decimal" aria-label="${esc(r.name)} 가격" value="${+r.cost.toFixed(2)}">`:eok(r.cost)}</td><td class="n gain">${pc(r.gain)}</td><td class="n">${per(r.per100)}</td><td class="n">${eok(r.cum)}<span class="sub">${pc(r.total)}</span></td></tr>`}).join('')}</tbody></table></div>
-  <h3>표를 읽을 때</h3><ul class="notes"><li>구매 가격은 2026년 12월 19~26일 시세입니다. 18성 장신구는 개막 뒤 시즌 전의 1.5~2배로 올라 있습니다. 옥션에서 본 최저가로 칸을 고치면 순서가 다시 바뀝니다.</li><li>100억당은 그 항목의 상승폭을 100억어치로 늘려 본 값입니다. 항목끼리 견줄 때만 쓰세요.</li><li>스타포스는 파괴방지 없이 올리는 평균 비용입니다. 17→18성은 계산 사이트에 따라 이보다 2할쯤 비싸게 잡기도 합니다.</li><li>6차 강화에는 조각 말고 솔 에르다도 듭니다. 솔 에르다는 살 수 없어 비용에서 뺐습니다.</li><li>잠재능력과 에디셔널을 직접 돌리는 비용은 넣지 않았습니다. '큐브' 탭에서 따로 비교하세요. 해방 무기와 도전자 방어구도 메소로 사는 것이 아니라 뺐습니다.</li>${arc.length?`<li>아케인심볼이 만렙이 아닌 지역이 있습니다: ${arc.map(esc).join(', ')}. 검은 마법사는 아케인포스가 1,320 아래면 딜이 깎입니다.</li>`:''}</ul>`;
+  <h3>표를 읽을 때</h3><ul class="notes"><li>구매 가격은 2026년 12월 19~26일 시세입니다. 18성 장신구는 개막 뒤 시즌 전의 1.5~2배로 올라 있습니다. 옥션에서 본 최저가로 칸을 고치면 순서가 다시 바뀝니다.</li><li>100억당은 그 항목의 상승폭을 100억어치로 늘려 본 값입니다. 항목끼리 견줄 때만 쓰세요.</li><li>스타포스는 파괴방지 없이 올리는 평균 비용입니다. 17→18성은 계산 사이트에 따라 이보다 2할쯤 비싸게 잡기도 합니다.</li><li>6차 강화에는 조각 말고 솔 에르다도 듭니다. 솔 에르다는 살 수 없어 비용에서 뺐습니다.</li><li>잠재능력과 에디셔널을 직접 돌리는 비용은 넣지 않았습니다. '큐브' 탭에서 따로 비교하세요. 스타포스를 파괴 복구와 이벤트까지 넣어 보려면 '스타포스' 탭을 쓰세요. 해방 무기와 도전자 방어구도 메소로 사는 것이 아니라 뺐습니다.</li>${arc.length?`<li>아케인심볼이 만렙이 아닌 지역이 있습니다: ${arc.map(esc).join(', ')}. 검은 마법사는 아케인포스가 1,320 아래면 딜이 깎입니다.</li>`:''}</ul>`;
   const go=()=>{A.budget=$('#bud3').value;cs.set('budget',A.budget);A.opt.frag=ENGINE.num($('#frag').value)||540;cs.set('opt',A.opt);order()};
   $('#reorder').onclick=go;$('#bud3').onchange=go;$('#frag').onchange=go;
   document.querySelectorAll('[data-p]').forEach(e=>e.onchange=()=>{const v=ENGINE.num(e.value);if(v>0)A.prices[e.dataset.p]=v;else delete A.prices[e.dataset.p];cs.set('prices',A.prices);const y=scrollY;order();scrollTo(0,y)});
@@ -1067,14 +1129,16 @@ function cube(){
   ${f.mode==='plan'?`<p class="mute">1안부터 3안 가운데 하나라도 나오면 성공입니다. 줄 순서와 수치 크기(보공 30%, 40% 등)는 따지지 않습니다.</p><div class="plans">${[0,1,2].map(n=>{const q=f.plans[n];return`<div class="planrow"><b>${n+1}안</b>${q?q.map((v,i)=>sel(`data-pl="${n},${i}"`,K,v,`${n+1}안 ${i+1}번째 줄`)).join('')+(n?`<button class="text" data-pd="${n}">빼기</button>`:''):`<button data-pa="${n}">추가</button>`}</div>`}).join('')}</div>`
   :`<p class="mute">옵션 종류와 상관없이, 내 캐릭터의 보스 딜이 기준 이상 오르는 조합을 모두 성공으로 칩니다.</p><div class="row"><input id="cval" inputmode="decimal" aria-label="기준값" value="${esc(f.value)}"><select id="cunit" aria-label="기준" style="width:auto"><option value="ref"${f.unit==='ref'?' selected':''}>${W?c.atk:c.main} %급 이상</option><option value="gain"${f.unit==='gain'?' selected':''}>% 이상 지금보다 딜 상승</option></select></div>`}
   <div class="row"><label for="cfree">먼저 쓸 보상 ${f.kind==='main'?'블랙 큐브':'화이트 에디셔널 큐브'}(개)</label><input id="cfree" inputmode="numeric" placeholder="0" value="${esc(f.free)}"></div>
+  <label class="check"><input type="checkbox" id="cmira" ${f.miracle?'checked':''}><span><b>미라클 타임</b> <span class="mute">등급 상승 확률 2배${f.grade>=3?', 이미 레전드리라 효과가 없습니다':''}</span></span></label>
   <div id="cres"></div>
-  <h3>계산 기준</h3><ul class="notes"><li>메소로 하는 '${f.kind==='main'?'잠재능력':'에디셔널 잠재능력'} 재설정'을 기준으로 했습니다. 등급 상승 확률과 천장, 줄별 등급 확률은 넥슨 공식 확률 공개를, 1회 비용과 옵션별 확률은 나무위키 표를 2026년 12월 28일에 확인했습니다.</li><li>천장은 0에서 시작한다고 봅니다. 이미 쌓인 횟수가 있으면 등급을 올리는 비용은 이보다 적습니다.</li><li>미라클 타임과 할인 이벤트는 넣지 않았습니다. '쓸만한 스킬' 같은 중복 제한도 빼서 부위에 따라 확률이 1~2%쯤(확률 값의 비율) 다를 수 있습니다.</li><li>아이템 값은 '대체 아이템' 탭의 참고가이고, '스펙업 순서' 탭에서 고친 가격과 '매물 비교'에 넣은 매물도 함께 봅니다.</li>${W?'':'<li>방어구와 장신구의 에디셔널은 옵션 수치를 확인하지 못해 넣지 않았습니다.</li>'}${/^도전자의/.test(it.item_name)?'<li>도전자 장비는 나중에 바꿀 장비입니다. 무기는 해방 무기에 같은 잠재능력을 띄울 때의 값으로 보세요.</li>':''}</ul>`;
+  <h3>계산 기준</h3><ul class="notes"><li>메소로 하는 '${f.kind==='main'?'잠재능력':'에디셔널 잠재능력'} 재설정'을 기준으로 했습니다. 등급 상승 확률과 천장, 줄별 등급 확률은 넥슨 공식 확률 공개를, 1회 비용과 옵션별 확률은 나무위키 표를 2026년 12월 28일에 확인했습니다.</li><li>천장은 0에서 시작한다고 봅니다. 이미 쌓인 횟수가 있으면 등급을 올리는 비용은 이보다 적습니다.</li><li>미라클 타임은 등급 상승 확률만 2배로 올리고, 천장 횟수와 옵션 확률은 그대로 둡니다. '쓸만한 스킬' 같은 중복 제한도 빼서 부위에 따라 확률이 1~2%쯤(확률 값의 비율) 다를 수 있습니다.</li><li>아이템 값은 '대체 아이템' 탭의 참고가이고, '스펙업 순서' 탭에서 고친 가격과 '매물 비교'에 넣은 매물도 함께 봅니다.</li>${W?'':'<li>방어구와 장신구의 에디셔널은 옵션 수치를 확인하지 못해 넣지 않았습니다.</li>'}${/^도전자의/.test(it.item_name)?'<li>도전자 장비는 나중에 바꿀 장비입니다. 무기는 해방 무기에 같은 잠재능력을 띄울 때의 값으로 보세요.</li>':''}</ul>`;
   const re=()=>{save();const y=scrollY;cube();scrollTo(0,y)},on=(s,e,g)=>document.querySelectorAll(s).forEach(x=>x[e]=()=>g(x));
-  on('[data-ck]','onclick',x=>{A.cube=cubeDefault(f.slot,x.dataset.ck);re()});$('#cslot').onchange=e=>{const s=e.target.value,i=slots.find(x=>x.slot===s);A.cube=cubeDefault(s,ENGINE.isWeap(ENGINE.partOf(i))?f.kind:'main');A.cube.mode=f.mode;re()};
+  on('[data-ck]','onclick',x=>{A.cube={...cubeDefault(f.slot,x.dataset.ck),miracle:f.miracle};re()});$('#cslot').onchange=e=>{const s=e.target.value,i=slots.find(x=>x.slot===s);A.cube=cubeDefault(s,ENGINE.isWeap(ENGINE.partOf(i))?f.kind:'main');A.cube.mode=f.mode;A.cube.miracle=f.miracle;re()};
   $('#cgr').onchange=e=>{f.grade=+e.target.value;f.target=Math.max(f.target,f.grade);re()};$('#ctg').onchange=e=>{f.target=+e.target.value;re()};
   on('[data-cm]','onclick',x=>{f.mode=x.dataset.cm;re()});on('[data-pl]','onchange',x=>{const [n,i]=x.dataset.pl.split(',');f.plans[n][i]=x.value;save();cubeResult()});
   on('[data-pa]','onclick',x=>{f.plans[x.dataset.pa]=W?['use','use','use']:['stat','stat','stat'];re()});on('[data-pd]','onclick',x=>{f.plans[x.dataset.pd]=null;re()});
   if($('#cval')){$('#cval').oninput=e=>{f.value=e.target.value;save();cubeResult()};$('#cunit').onchange=e=>{f.unit=e.target.value;f.value=f.unit==='gain'?5:W?21:15;re()}}
+  $('#cmira').onchange=e=>{f.miracle=e.target.checked;save();cubeResult()};
   $('#cfree').oninput=e=>{f.free=e.target.value;save();cubeResult()};
   cubeResult();
 }
@@ -1083,14 +1147,16 @@ function cubeResult(){
   const box=$('#cres'),f=A.cube,G=ENGINE.cubeGoal(A.B,f,A.opt.def);if(f.mode==='power'&&!(ENGINE.num(f.value)>0)){box.innerHTML='<div class="preview mute">기준값을 적어 주세요.</div>';return}if(G.err){box.innerHTML=`<div class="preview bad">${esc(G.err)}</div>`;return}
   const free=G.arg.free,m=G.meso,V=ENGINE.cubeVersus(A.B,A.opt.def,m,A.prices,A.cands),cb=V.combo,names=cb?Object.entries(cb.placed).map(([s,x])=>`${esc(x.name)}${x.star?` ${x.star}성`:''}`):[];
   const top=Math.max(G.start,G.target),lift=G.start<3&&G.target>G.start,cg=G.gain,bg=cb?cb.gain:0;
-  let head,say2='';
+  const save=m>=.005&&cg>.0005&&!G.already?ENGINE.saveFor(V,m,cg):null;let head,say2='';
   if(G.already)head='지금 옵션이 이미 이 기준을 넘습니다';
   else if(cg<=.0005)head='이 옵션은 지금보다 딜이 오르지 않습니다';
   else if(m<.005)head='보상 큐브만으로 거의 뜹니다';
+  else if(!cb&&save)head=`큐브보다 메소를 모아 ${esc(save.name)}${save.star?` ${save.star}성`:''} 사는 편이 낫습니다`;
   else if(!cb)head='이 정도 비용이면 큐브를 돌리는 편이 낫습니다';
   else head=bg>cg*1.1?`이 옵션 뽑을 돈이면 ${names.length>2?`${names[0]} 등 ${names.length}개`:names.join(', ')} 구매 가능`:bg<cg*.9?'아이템보다 큐브가 낫습니다':'큐브와 아이템 구매가 비슷합니다';
   if(cb&&!G.already&&cg>.0005)say2=`평균 ${eok(m)}으로 큐브는 보스 딜 <b class="gain">${pc(cg)}</b>, 아이템은 <b class="gain">${pc(bg)}</b>입니다. ${bg>cg*1.1?'<b class="good">아이템을 사는 쪽</b>이 낫습니다.':bg<cg*.9?'<b class="good">큐브를 돌리는 쪽</b>이 낫습니다.':'값이 정해진 아이템 쪽이 더 안전합니다.'}`;
   else if(cb)say2=`평균 ${eok(m)}이 듭니다. 그 돈으로 아이템을 사면 보스 딜이 <b class="gain">${pc(bg)}</b> 오릅니다: ${names.join(', ')}`;
+  else if(save)say2=saveText(save,m,cg,'이 큐브');
   else if(V.next&&!G.already)say2=`이 돈으로 살 만한 아이템이 없습니다. 가장 싼 후보는 ${esc(V.next.name)}${V.next.star?` ${V.next.star}성`:''}(${eok(V.next.price)}, ${pc(V.next.gain)})입니다.`;
   box.innerHTML=`<h2 style="margin-top:22px">${head}</h2>${say2?`<p>${say2}</p>`:''}
   <ul class="units"><li>1회 성공 확률 <b>${pct(G.p[3])}</b>${top<3&&G.p[top]>0?` <span class="mute">(레전드리 기준, ${CG[top]}일 때 ${pct(G.p[top])})</span>`:''}</li><li>평균 비용 <b>${eok(m)}</b></li><li>평균 횟수 <b>${Math.round(G.tries).toLocaleString()}회</b></li><li>평균 상승 <b>${pc(cg)}</b></li></ul>
@@ -1099,6 +1165,49 @@ function cubeResult(){
   ${V.can.length?`<h3>${eok(m)}으로 살 수 있는 아이템</h3>${cb&&names.length>1?`<p>가장 좋은 묶음: ${names.join(', ')} <span class="mute">(${eok(cb.price)}, ${pc(bg)})</span></p>`:''}<div class="scroll"><table><thead><tr><th>아이템</th><th>부위</th><th class="n">값</th><th class="n">보스 딜</th></tr></thead><tbody>${V.can.slice(0,6).map(a=>`<tr><td><b>${esc(a.name)}</b>${a.star?` ${a.star}성`:''}<span class="sub">${esc(a.spec)}</span></td><td>${esc(a.slot)}</td><td class="n">${eok(a.price)}</td><td class="n gain">${pc(a.gain)}</td></tr>`).join('')}</tbody></table></div>`:''}
   <h3>성공했을 때 나오는 옵션</h3><div class="scroll"><table><thead><tr><th>세 줄(순서 무관)</th><th class="n">비중</th><th class="n">지금보다</th></tr></thead><tbody>${G.mix.slice(0,6).map(r=>`<tr><td>${esc(r.key)}</td><td class="n">${per(r.share)}</td><td class="n ${r.gain>0?'gain':'bad'}">${pc(r.gain)}</td></tr>`).join('')}</tbody></table></div>`;
   $('#croll').onclick=()=>{const r=ENGINE.cubeOnce(G);$('#crun').innerHTML=`<b>${r.n.toLocaleString()}번 만에 성공</b>, ${r.meso?`메소 ${eok(r.meso)} 사용`:'메소는 들지 않음'}${r.used?`, 보상 큐브 ${r.used}개 사용`:''}<span class="sub">${esc(r.lines)}${r.ups.length?` · ${r.ups.map(([g,n])=>`${n}번째에 ${g}`).join(', ')}`:''}</span>`};
+}
+/* 스타포스 탭: 파괴와 복구까지 넣은 기대 비용, 같은 돈으로 살 수 있는 아이템 */
+const EVS=[['sale','강화 비용 30% 할인'],['safe','파괴 확률 30% 감소(21성 이하)'],['fix','흔적 복구 메소 20% 할인'],['plus','10성 이하 1+1'],['sure','5·10·15성 성공 100%']];
+/* 샤이닝 스타포스는 앞의 세 효과를 묶은 것이라 따로 겹치지 않는다 */
+const starEv=f=>{const e={};EVS.forEach(([k])=>e[k]=!!f.ev[k]);if(f.shine)e.sale=e.safe=e.fix=true;return e};
+const SPARE={'도미네이터 펜던트':10.5};
+function starDefault(it){const s=ENGINE.num(it.starforce),mx=Math.min(22,ENGINE.maxStar(ENGINE.starLv(it))),k=Object.keys(SPARE).find(n=>it.item_name.includes(n));return{slot:it.slot,name:it.item_name,to:[17,18,22,mx].find(t=>t>s&&t<=mx),spare:k?SPARE[k]:''}}
+function star(){
+  const slots=A.B.items.filter(ENGINE.starable);
+  if(!slots.length){$('#pane').innerHTML='<h2>직접 강화할 장비가 없습니다</h2><p class="mute">도전자 장비, 무기와 보조무기, 한도까지 강화한 장비는 빠집니다.</p>';return}
+  let f=A.star;const base={shine:false,ev:{},guard:'auto',back:'auto'};
+  let it=f&&slots.find(i=>i.slot===f.slot&&i.item_name===f.name);if(!it){it=slots[0];f=A.star={...base,...(f||{}),...starDefault(it)}}
+  const now=ENGINE.num(it.starforce),lv=ENGINE.starLv(it),mx=Math.min(22,ENGINE.maxStar(lv));if(!(f.to>now&&f.to<=mx))f.to=starDefault(it).to;
+  const save=()=>cs.set('star',A.star),op=(v,t,c)=>`<option value="${esc(v)}"${String(v)===String(c)?' selected':''}>${esc(t)}</option>`;
+  $('#pane').innerHTML=`<h2>강화비와 아이템 값을 비교합니다</h2><p>지금 낀 장비와 목표 성을 고르면 파괴와 복구까지 넣은 평균 비용을 구하고, 그 메소로 무엇을 살 수 있는지 알려 드립니다.</p>
+  <div class="fields cubef"><label class="w2">장비<select id="sslot" aria-label="장비">${slots.map(i=>op(i.slot,`${i.slot} · ${i.item_name} ${ENGINE.num(i.starforce)}성`,f.slot)).join('')}</select></label><label>목표<select id="sto" aria-label="목표 성">${Array.from({length:mx-now},(_,i)=>now+1+i).map(s=>op(s,s+'성',f.to)).join('')}</select></label><label>예비 1개 값(억)<input id="sspare" inputmode="decimal" placeholder="옥션 최저가" value="${esc(f.spare)}"></label></div>
+  <p class="mute" style="margin-top:8px">예비는 터졌을 때 복구에 쓰는 같은 장비입니다. 옵션과 강화가 없는 것이면 됩니다.</p>
+  <h3>이벤트</h3><div class="buffs"><label class="check"><input type="checkbox" id="sshine" ${f.shine?'checked':''}><span><b>샤이닝 스타포스</b> <span class="mute">비용·파괴·복구 할인을 한꺼번에</span></span></label>${EVS.map(([k,t],i)=>`<label class="check"><input type="checkbox" data-ev="${k}" ${f.ev[k]||(f.shine&&i<3)?'checked':''} ${f.shine&&i<3?'disabled':''}><span>${t}</span></label>`).join('')}</div>
+  <div class="fields cubef"><label class="w2">파괴방지(15~17성, 비용 3배)<select id="sguard">${op('auto','싼 쪽으로 자동',f.guard)}${op('off','쓰지 않음',f.guard)}${op('on','항상 사용',f.guard)}</select></label><label class="w2">터졌을 때<select id="sback">${op('auto','싼 쪽으로 자동',f.back)}${op('12','12성부터 다시',f.back)}${op('same','터진 성으로 복구',f.back)}</select></label></div>
+  <div id="sres"></div>
+  <h3>계산 기준</h3><ul class="notes"><li>2026년 3월 19일 개편 뒤 규칙입니다. 실패하면 성이 유지되고, 스타캐치 보정은 늘 붙습니다. 터지면 같은 장비와 메소로 원래 성까지 복구하거나, 같은 장비 1개로 12성부터 다시 올립니다.</li><li>복구 규칙은 넥슨 업데이트 공지, 성공·파괴 확률과 복구 메소는 나무위키 표를 2026년 12월 28일에 확인했습니다. 챌린저스 월드에만 있는 스타포스 규칙은 찾지 못해 일반 월드와 같다고 봅니다.</li><li>비용 할인은 파괴방지에 더 내는 메소에는 붙지 않습니다. MVP와 PC방 할인은 넣지 않았습니다.</li><li>5·10·15성 100%는 2025년 7월 뒤로 열린 기록을 찾지 못했습니다. 이벤트가 함께 열리는지는 그 주 공지에서 확인하세요.</li><li>22성까지만 계산합니다. 도전자 장비, 무기, 보조무기, 슈페리얼 장비는 뺐습니다.</li>${lv<=160?'<li>17성까지는 챌린저스 보상인 스타포스 17성 강화권(160제)이 있으면 강화비가 들지 않습니다.</li>':''}</ul>`;
+  const re=()=>{save();const y=scrollY;star();scrollTo(0,y)};
+  $('#sslot').onchange=e=>{const i=slots.find(x=>x.slot===e.target.value);A.star={...f,...starDefault(i)};re()};$('#sto').onchange=e=>{f.to=+e.target.value;save();starResult(it)};
+  $('#sspare').oninput=e=>{f.spare=e.target.value;save();starResult(it)};$('#sshine').onchange=e=>{f.shine=e.target.checked;if(f.shine)['sale','safe','fix'].forEach(k=>delete f.ev[k]);re()};
+  document.querySelectorAll('[data-ev]').forEach(x=>x.onchange=()=>{f.ev[x.dataset.ev]=x.checked;save();starResult(it)});
+  $('#sguard').onchange=e=>{f.guard=e.target.value;save();starResult(it)};$('#sback').onchange=e=>{f.back=e.target.value;save();starResult(it)};
+  starResult(it);
+}
+const saveText=(a,m,g,t)=>`${t}는 보스 딜 1%당 ${eok(m/(g*100))}이 드는데, ${esc(a.name)}${a.star?` ${a.star}성`:''}(${eok(a.price)}, ${pc(a.gain)})은 1%당 ${eok(a.price/(a.gain*100))}입니다. 지금 ${eok(m)}으로 살 수 있는 아이템은 없으니 모아서 사세요.`;
+function starResult(it){
+  const f=A.star,E=ENGINE,from=E.num(it.starforce),spare=E.num(f.spare),arg={lv:E.starLv(it),from,to:f.to,spare,guard:f.guard,back:f.back},T=E.starPlan({...arg,ev:starEv(f)}),plain=E.starPlan({...arg,ev:{}}),Q=E.starSpread(T),m=T.cost,g=E.starDealt(A.B,it,f.to,A.opt.def);
+  const V=E.cubeVersus(A.B,A.opt.def,m,A.prices,A.cands),cb=V.combo,bg=cb?cb.gain:0,names=cb?Object.values(cb.placed).map(x=>`${esc(x.name)}${x.star?` ${x.star}성`:''}`):[],title=`${esc(it.item_name)} ${from}→${f.to}성`;
+  const save=E.saveFor(V,m,g),head=!cb&&save?`${title}보다 메소를 모아 ${esc(save.name)}${save.star?` ${save.star}성`:''} 사는 편이 낫습니다`:!cb?`${title}은 직접 올리는 편이 낫습니다`:bg>g*1.1?`${title} 갈 돈이면 ${names.length>2?`${names[0]} 등 ${names.length}개`:names.join(', ')} 구매 가능`:bg<g*.9?`아이템보다 ${title} 강화가 낫습니다`:'강화와 아이템 구매가 비슷합니다';
+  const say2=cb?`평균 ${eok(m)}으로 강화는 보스 딜 <b class="gain">${pc(g)}</b>, 아이템은 <b class="gain">${pc(bg)}</b>입니다. ${bg>g*1.1?'<b class="good">아이템을 사는 쪽</b>이 낫습니다.':bg<g*.9?'<b class="good">강화하는 쪽</b>이 낫습니다.':'값이 정해진 아이템 쪽이 더 안전합니다.'}`:save?saveText(save,m,g,'이 강화'):V.next?`이 돈으로 살 만한 아이템이 없습니다. 가장 싼 후보는 ${esc(V.next.name)}${V.next.star?` ${V.next.star}성`:''}(${eok(V.next.price)}, ${pc(V.next.gain)})입니다.`:'';
+  const how=o=>o.guard?'파괴방지':!o.x?'':o.back==='same'?`터지면 ${o.s}성으로 복구(장비 ${o.full.need}개, ${eok(o.full.meso)})`:'터지면 12성부터',p1=v=>(v*100).toFixed(2)+'%';
+  $('#sres').innerHTML=`<h2 style="margin-top:22px">${head}</h2>${say2?`<p>${say2}</p>`:''}
+  ${T.boom>.005&&!spare?`<p class="bad">예비 값을 적지 않아 0으로 계산했습니다. 예비가 1억이면 평균 비용이 약 ${eok(E.starPlan({...arg,spare:1,ev:starEv(f)}).cost-m)} 늘어납니다.</p>`:''}
+  <ul class="units"><li>평균 비용 <b>${eok(m)}</b></li><li>평균 파괴 <b>${T.boom.toFixed(2)}번</b></li><li>한 번도 안 터질 확률 <b>${per(Q.clean)}</b></li><li>평균 시도 <b>${Math.round(T.tries)}번</b></li><li>보스 딜 <b>${pc(g)}</b></li></ul>
+  <p class="mute">절반은 ${eok(Q.half)} 안에 끝나고, 열에 하나는 ${eok(Q.bad)}을 넘게 씁니다.${T.spares>.005?` 예비는 평균 ${T.spares.toFixed(2)}개 들고, 그 값${spare?` ${eok(T.spares*spare)}`:''}도 비용에 들어 있습니다.`:''}${plain.cost-m>.005?` 이벤트가 없을 때(${eok(plain.cost)})보다 <b class="good">${eok(plain.cost-m)}</b> 쌉니다.`:''}</p>
+  <div class="row"><button id="sroll">목표까지 한 번 올려 보기</button></div><div class="preview" id="srun"><span class="mute">누를 때마다 실제 확률로 처음부터 다시 올립니다.</span></div>
+  <h3>단계별 비용</h3><div class="scroll"><table><thead><tr><th>단계</th><th class="n">1회</th><th class="n">성공</th><th class="n">파괴</th><th class="n">평균 비용</th></tr></thead><tbody>${T.route.map(o=>`<tr><td><b>${o.s}→${Math.min(f.to,o.s+(T.plus&&o.s<=10?2:1))}성</b>${how(o)?`<span class="sub">${how(o)}</span>`:''}</td><td class="n">${eok(o.pay)}</td><td class="n">${p1(o.p)}</td><td class="n">${o.x?p1(o.x):'-'}</td><td class="n">${eok(o.c)}</td></tr>`).join('')}</tbody></table></div>
+  ${V.can.length?`<h3>${eok(m)}으로 살 수 있는 아이템</h3>${names.length>1?`<p>가장 좋은 묶음: ${names.join(', ')} <span class="mute">(${eok(cb.price)}, ${pc(bg)})</span></p>`:''}<div class="scroll"><table><thead><tr><th>아이템</th><th>부위</th><th class="n">값</th><th class="n">보스 딜</th></tr></thead><tbody>${V.can.slice(0,6).map(a=>`<tr><td><b>${esc(a.name)}</b>${a.star?` ${a.star}성`:''}<span class="sub">${esc(a.spec)}</span></td><td>${esc(a.slot)}</td><td class="n">${eok(a.price)}</td><td class="n gain">${pc(a.gain)}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+  $('#sroll').onclick=()=>{const r=E.starRun(T);$('#srun').innerHTML=`<b>${r.n.toLocaleString()}번 만에 ${f.to}성</b>, ${eok(r.meso)} 사용<span class="sub">${r.boom?`${r.boom}번 터지고 예비 ${r.spares}개를 썼습니다`:'한 번도 터지지 않았습니다'}</span>`};
 }
 const SLOTS=['얼굴장식','눈장식','귀고리','반지','펜던트','벨트','포켓 아이템','기계 심장','엠블렘','보조무기','무기','뱃지','모자','상의','하의','신발','장갑','망토','어깨장식'];
 const blank=()=>({name:'',slot:'귀고리',star:'',price:'',main:'',sub:'',atk:'',mainPct:'',atkPct:'',boss:'',dmg:'',ied:'',cd:'',otherWorld:false});
@@ -1172,7 +1281,7 @@ function calib(){
 $('#nick').value=store.get('nick','');
 $('#load').onsubmit=e=>{e.preventDefault();const n=$('#nick').value.trim();if(!n)return say('닉네임을 입력하세요.',true);load(n)};
 $('#keybtn').onclick=()=>view('setup');
-view('setup');if(A.key&&$('#nick').value)load($('#nick').value);
+view('setup');if((A.key||RELAY)&&$('#nick').value)load($('#nick').value);
 </script>
 </body>
 </html>
