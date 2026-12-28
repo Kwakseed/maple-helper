@@ -26,6 +26,7 @@ header form{display:flex;gap:8px;margin-left:auto;align-items:center}header inpu
 @media (prefers-color-scheme:dark){#msg.err{color:#2a0f0f}}
 main{display:grid;grid-template-columns:392px minmax(0,1fr);gap:28px;padding:24px;max-width:1360px;margin:0 auto;align-items:start}
 .setup{grid-column:1/-1;max-width:720px}.setup ol{padding-left:22px}.setup li{margin:0 0 10px}
+.first #load{display:none}.startrow{display:flex;gap:8px;margin:14px 0 10px;max-width:520px}.startrow input{font-size:17px;padding:11px 13px}.startrow button{font-size:16px;padding:0 22px}details.own{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}details.own summary{cursor:pointer;color:var(--mute)}details.own[open] summary{margin-bottom:12px}
 .keyrow{display:flex;gap:8px;margin:14px 0 8px}
 .check{display:flex;gap:8px;align-items:center;margin-bottom:16px}.check input{width:auto}
 aside{position:sticky;top:20px}
@@ -972,7 +973,14 @@ const RERR={OPENAPI00007:'이 페이지가 오늘 쓸 수 있는 조회 횟수�
 /* 키가 없는 방문자는 중계 서버로 한 번에 받는다. 같은 캐릭터는 15분 동안 받아 둔 것을 다시 쓴다 */
 async function relay(nick){
   const c=store.get('last',null);if(c&&c.nick===nick&&Date.now()-c.t<9e5)return c;
-  let r;try{r=await fetch(`${RELAY}/character?${new URLSearchParams({name:nick})}`)}catch{throw Object.assign(new Error('조회 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도하거나, 아래에 본인 API 키를 넣어 주세요.'),{ask:1})}
+  /* 연결이 끊기거나 서버가 잠깐 응답하지 못하면 두 번까지 다시 시도한다 */
+  let r=null;
+  for(let i=0;i<3;i++){
+    if(i)await new Promise(k=>setTimeout(k,1200*i));
+    try{r=await fetch(`${RELAY}/character?${new URLSearchParams({name:nick})}`)}catch{r=null;continue}
+    if(r.status<500||!/RELAY_UPSTREAM/.test(await r.clone().text()))break;
+  }
+  if(!r)throw Object.assign(new Error('조회 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도하거나, 아래에 본인 API 키를 넣어 주세요.'),{ask:1});
   const j=await r.json().catch(()=>({})),n=j.error?.name;
   if(!r.ok||!j.raw){const own=['OPENAPI00003','OPENAPI00004','OPENAPI00009','OPENAPI00010','OPENAPI00011'].includes(n);throw Object.assign(new Error(own?ERR[n]:RERR[n]||'조회 서버에 문제가 있습니다. 잠시 뒤 다시 시도하거나, 아래에 본인 API 키를 넣어 주세요.'),{ask:!own})}
   const d={nick,t:Date.now(),raw:j.raw,miss:j.miss||[]};if(!d.miss.length)store.set('last',d);return d;
@@ -988,7 +996,7 @@ async function load(nick){
     }}
     become(nick);A.raw=raw;A.sample=false;A.time=time;store.set('nick',nick);rebuild();
     say(miss.length?'일부 정보를 받지 못해 주스탯 분해가 부정확할 수 있습니다. 계산 보정 탭을 확인하세요.':'');view('app');
-  }catch(e){say(e.message,true);if(e.code==='OPENAPI00005'||e.ask)view('setup')}finally{$('#go').disabled=false}
+  }catch(e){say(e.message,true);if(e.code==='OPENAPI00005'||e.ask)view('setup',true)}finally{$('#go').disabled=false}
 }
 function rebuild(){A.B=ENGINE.buildState(A.raw,A.fix);A.goal=A.opt.goal||(A.B.cp<1e8?'b100':'gm');A.diag=ENGINE.diagnose(A.B,A.opt.def,A.goal)}
 /* 6차 레벨: API 값에 직접 고친 값을 덮는다. 미하일이 아니거나 정보가 없으면 null */
@@ -998,20 +1006,25 @@ const rate=(b,buff)=>ENGINE.bossRate(A.B,b,{adj:adj(),hexa:HX(),refFrag:A.opt.re
 const adj=()=>A.opt.adj??(A.B?.S.clsName==='미하일'?1.09:1);
 
 /* 화면 */
-function view(v){A.view=v;v==='setup'?setup():app()}
-function setup(){
+/* 첫 화면에는 가운데 닉네임 칸이 있으므로 위쪽 입력줄을 숨긴다 */
+function view(v,own){A.view=v;document.body.classList.toggle('first',!!RELAY&&v==='setup');v==='setup'?setup(own):app()}
+/* open: 키 입력 안내를 펼친다. 조회 서버를 못 쓸 때와 'API 키' 버튼을 눌렀을 때만 켠다 */
+function setup(open){
   const own=`<p class="mute">키는 이 컴퓨터의 브라우저에만 저장되고 넥슨 서버로만 전송됩니다. 다른 사람이나 채팅창에 붙여넣지 마세요.</p>
   <ol><li><a href="https://openapi.nexon.com/ko/my-application/" target="_blank" rel="noopener">넥슨 Open API</a>에 게임 계정으로 로그인합니다.</li><li>애플리케이션 등록에서 게임은 메이플스토리, 타입은 개발 단계를 고릅니다.</li><li>발급된 키를 아래에 붙여넣습니다.</li></ol>
   <form id="keyform"><div class="keyrow"><input id="key" type="password" placeholder="API 키" aria-label="API 키" value="${esc(A.key)}" autocomplete="off"><button class="main">키 저장</button></div>
   <label class="check"><input type="checkbox" id="keep" checked> 다음에도 쓰도록 이 브라우저에 저장</label></form>`,forget=A.key?' <button class="text" id="forget">저장된 키 지우기</button>':'';
-  $('#main').innerHTML=RELAY?`<section class="setup"><h2>위에 닉네임을 입력하고 불러오기를 누르세요</h2><p>API 키가 없어도 됩니다. 닉네임은 이 페이지의 조회 서버를 거쳐 넥슨으로 전송되고, 받은 결과는 15분 동안 다시 씁니다.</p>
+  $('#main').innerHTML=RELAY?`<section class="setup"><h2>캐릭터 닉네임을 입력하세요</h2>
+  <form id="start" class="startrow"><input id="nick2" placeholder="캐릭터 닉네임" aria-label="캐릭터 닉네임" autocomplete="off" value="${esc($('#nick').value)}"><button class="main">불러오기</button></form>
+  <p class="mute">가입이나 API 키는 필요 없습니다. 닉네임은 이 페이지의 조회 서버를 거쳐 넥슨으로 전송되고, 받은 결과는 15분 동안 다시 씁니다.</p>
   <button id="demo">예시 캐릭터로 둘러보기</button>
-  <h3>내 API 키로 쓰기</h3><p>넣지 않아도 됩니다. 조회 횟수가 다 찼을 때도 쓸 수 있고, 이번 주 보스 처치 기록은 본인 키로 불러올 때만 보입니다.</p>${own}${forget}</section>`
+  <details class="own"${open?' open':''}><summary>내 API 키로 쓰기(선택)</summary><p>조회 횟수가 다 찼을 때도 쓸 수 있고, 이번 주 보스 처치 기록은 본인 키로 불러올 때만 보입니다.</p>${own}${forget}</details></section>`
   :`<section class="setup"><h2>API 키를 한 번만 등록하면 됩니다</h2>${own}
   <button id="demo">키 없이 예시 캐릭터로 둘러보기</button>${forget}</section>`;
-  $('#keyform').onsubmit=e=>{e.preventDefault();A.key=$('#key').value.trim();$('#keep').checked?store.set('key',A.key):store.del('key');if(!A.key)return say('API 키를 입력하세요.',true);const n=$('#nick').value.trim();n?load(n):say('키를 저장했습니다. 위에 닉네임을 입력하고 불러오기를 누르세요.')};
+  if($('#start'))$('#start').onsubmit=e=>{e.preventDefault();const n=$('#nick2').value.trim();if(!n)return say('닉네임을 입력하세요.',true);$('#nick').value=n;const b=$('#start button');b.disabled=true;load(n).finally(()=>b.disabled=false)};
+  $('#keyform').onsubmit=e=>{e.preventDefault();A.key=$('#key').value.trim();$('#keep').checked?store.set('key',A.key):store.del('key');if(!A.key)return say('API 키를 입력하세요.',true);const n=($('#nick2')||$('#nick')).value.trim();$('#nick').value=n;n?load(n):say('키를 저장했습니다. 위에 닉네임을 입력하고 불러오기를 누르세요.')};
   $('#demo').onclick=()=>{become('예시');A.raw=SAMPLE;A.sample=true;A.time=null;rebuild();say('예시 캐릭터입니다. 실제 인물이 아닌 가상 데이터입니다.');view('app')};
-  if($('#forget'))$('#forget').onclick=()=>{A.key='';store.del('key');say('저장된 키를 지웠습니다.');setup()};
+  if($('#forget'))$('#forget').onclick=()=>{A.key='';store.del('key');say('저장된 키를 지웠습니다.');setup(true)};
 }
 const GRID=['반지4','','모자','','엠블렘','반지3','펜던트2','얼굴장식','','뱃지','반지2','펜던트','눈장식','귀고리','훈장','반지1','무기','상의','어깨장식','보조무기','포켓 아이템','벨트','하의','장갑','망토','','','신발','','기계 심장'];
 const TABS=[['plan','무엇부터'],['order','스펙업 순서'],['hexa','6차 스킬'],['alt','대체 아이템'],['cube','큐브'],['star','스타포스'],['shop','매물 비교'],['boss','보스와 티어'],['calib','계산 보정']];
@@ -1293,7 +1306,7 @@ function calib(){
 }
 $('#nick').value=store.get('nick','');
 $('#load').onsubmit=e=>{e.preventDefault();const n=$('#nick').value.trim();if(!n)return say('닉네임을 입력하세요.',true);load(n)};
-$('#keybtn').onclick=()=>view('setup');
+$('#keybtn').onclick=()=>view('setup',true);
 view('setup');if((A.key||RELAY)&&$('#nick').value)load($('#nick').value);
 </script>
 </body>
