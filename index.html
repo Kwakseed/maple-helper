@@ -959,7 +959,7 @@ function say(t,err){const m=$('#msg');m.textContent=t||'';m.className=t?(err?'on
 /* 공식 API 호출: 개발 단계 키는 초당 5건까지라 간격을 둔다 */
 const API='https://open.api.nexon.com/maplestory/v1';let last=0;
 /* 중계 서버(Cloudflare Workers) 주소. 비워 두면 각자 자기 키를 넣어야 한다. 키는 서버에만 있고 이 파일에는 적지 않는다 */
-const RELAY='';
+const RELAY='https://maple-relay.kwakseed.workers.dev';
 const ERR={OPENAPI00003:'캐릭터 식별자가 맞지 않습니다. 닉네임을 다시 확인하세요.',OPENAPI00004:'닉네임을 찾지 못했습니다. 띄어쓰기와 철자를 확인하세요.',OPENAPI00005:'API 키가 맞지 않습니다. 넥슨 Open API에서 메이플스토리용 키를 다시 복사하세요.',OPENAPI00007:'오늘 호출량(개발 단계 1,000건)을 다 썼거나 너무 빨리 불렀습니다. 잠시 뒤 다시 시도하세요.',OPENAPI00009:'넥슨이 데이터를 준비하는 중입니다. 잠시 뒤 다시 시도하세요.',OPENAPI00010:'게임 점검 중에는 불러올 수 없습니다.',OPENAPI00011:'Open API 점검 중에는 불러올 수 없습니다.'};
 async function call(path,q){
   const wait=Math.max(0,last+230-Date.now());last=Date.now()+wait;if(wait)await new Promise(r=>setTimeout(r,wait));
@@ -1170,25 +1170,38 @@ function cubeResult(){
 const EVS=[['sale','강화 비용 30% 할인'],['safe','파괴 확률 30% 감소(21성 이하)'],['fix','흔적 복구 메소 20% 할인'],['plus','10성 이하 1+1'],['sure','5·10·15성 성공 100%']];
 /* 샤이닝 스타포스는 앞의 세 효과를 묶은 것이라 따로 겹치지 않는다 */
 const starEv=f=>{const e={};EVS.forEach(([k])=>e[k]=!!f.ev[k]);if(f.shine)e.sale=e.safe=e.fix=true;return e};
-const SPARE={'도미네이터 펜던트':10.5};
-function starDefault(it){const s=ENGINE.num(it.starforce),mx=Math.min(22,ENGINE.maxStar(ENGINE.starLv(it))),k=Object.keys(SPARE).find(n=>it.item_name.includes(n));return{slot:it.slot,name:it.item_name,to:[17,18,22,mx].find(t=>t>s&&t<=mx),spare:k?SPARE[k]:''}}
+/* 예비(강화·잠재 없는 노작) 참고가(억)와 기준일. 여명 장신구는 아이템프라이스 노작기준가, 나머지는 에브리메이플 일별 중앙값. 2026-12-28 확인. 월드 구분이 없는 값이다 */
+const SPARE={'도미네이터 펜던트':[8.9,'12월 27일'],'파풀라투스 마크':[5.2,'12월 27일'],'블랙빈 마크':[2.4,'12월 21일'],'데이브레이크 펜던트':[.1,''],'에스텔라 이어링':[.01,''],'트와일라이트 마크':[.01,''],'여명의 가디언 엔젤 링':[.16,''],
+  '루즈 컨트롤 머신 마크':[20.2,'12월 28일'],'마력이 깃든 안대':[42.3,'12월 28일'],'몽환의 벨트':[47.7,'12월 28일'],'고통의 근원':[58,'12월 28일'],'거대한 공포':[46.4,'12월 28일'],'커맨더 포스 이어링':[19.4,'12월 27일'],'컴플리트 언더컨트롤':[151,'12월 28일']};
+/* 방어구 노작기준가: '이름 만 메소/표본 수'. 아이템프라이스(itemprice.kr/clean) 2026-12-28 확인. 이름에 직업군이 들어 있어 낀 장비로 바로 찾는다 */
+const ARMOR={'에테르넬':'나이트글러브 141111/6,나이트숄더 1528/6,나이트슈즈 144000/5,나이트아머 1300/17,나이트케이프 139999/8,나이트팬츠 1450/17,나이트헬름 990/14,아처글러브 154944/4,아처숄더 1188/6,아처슈즈 148950/8,아처케이프 151990/7,아처팬츠 1200/9,아처햇 975/8,아처후드 1111/19,메이지글러브 143333/14,메이지로브 1450/59,메이지숄더 1500/7,메이지슈즈 149999/15,메이지케이프 152499/28,메이지팬츠 1444/47,메이지햇 1400/50,시프글러브 138888/2,시프반다나 1000/12,시프셔츠 1211/11,시프숄더 1306/4,시프슈즈 149999/7,시프케이프 149999/5,시프팬츠 1111/7,파이렛글러브 154444/3,파이렛숄더 1095/6,파이렛슈즈 155000/19,파이렛케이프 158555/7,파이렛코트 1984/12,파이렛팬츠 1556/11,파이렛햇 1444/4',
+  '아케인셰이드':'나이트햇 499/5,나이트슈트 599/3,나이트슈즈 698/21,나이트글러브 444/29,나이트케이프 580/19,나이트숄더 453/20,메이지햇 390/11,메이지슈트 639/6,메이지슈즈 740/45,메이지글러브 444/40,메이지케이프 650/59,메이지숄더 489/15,아처햇 789/3,아처슈트 597/9,아처슈즈 698/13,아처글러브 737/18,아처케이프 770/11,아처숄더 633/13,시프햇 658/14,시프슈트 766/2,시프슈즈 728/22,시프글러브 743/13,시프케이프 599/16,시프숄더 742/8,파이렛햇 956/3,파이렛슈트 709/4,파이렛슈즈 658/14,파이렛글러브 700/15,파이렛케이프 689/17,파이렛숄더 730/7',
+  '앱솔랩스':'나이트헬름 80/3,나이트슈트 110/7,나이트슈즈 100/5,나이트글러브 87/12,나이트케이프 147/6,나이트숄더 111/7,메이지크라운 100/7,메이지슈트 100/6,메이지슈즈 120/12,메이지글러브 100/10,메이지케이프 200/15,메이지숄더 97/7,아처후드 122/4,아처슈트 384/6,아처슈즈 300/7,아처글러브 92/6,아처케이프 333/11,아처숄더 185/3,시프캡 566/2,시프슈트 435/6,시프슈즈 522/7,시프글러브 175/8,시프케이프 422/8,시프숄더 244/4,파이렛페도라 477/4,파이렛슈트 433/3,파이렛슈즈 253/4,파이렛글러브 300/10,파이렛케이프 778/3,파이렛숄더 189/5'};
+for(const set in ARMOR)ARMOR[set].split(',').forEach(x=>{const [n,v]=x.split(' '),[man,cnt]=v.split('/');SPARE[`${set} ${n}`]=[man/1e4,'',+cnt]});
+const spareRef=n=>{const k=Object.keys(SPARE).find(x=>String(n).includes(x));return k?SPARE[k]:null},spareWon=v=>v<1?`${Math.round(v*1e4).toLocaleString('ko-KR')}만`:`${+v.toFixed(1)}억`;
+/* 부위별 값 차이가 커서 참고 시세만 믿으면 안 되는 장비 */
+const spareAsk=(n,f)=>!f.mine?.[n]&&/^에테르넬 \S*(글러브|슈즈|케이프)$/.test(n)?'에테르넬 장갑·신발·망토는 참고 시세가 14억~16억으로, 1천만~2천만인 모자·상의·하의·견장보다 100배쯤 비쌉니다. 값이 틀리면 비용이 크게 달라지니, 강화 전에 옥션에서 이 장비의 노작 최저가를 따로 확인해 위 칸에 적으세요.':'';
+const spareNote=(n,f)=>{const s=spareRef(n);return f.mine?.[n]?`직접 적은 값입니다.${s?` 참고 시세는 ${spareWon(s[0])}입니다. 칸을 비우면 참고 시세로 돌아갑니다.`:''}`:s?`공개 시세 ${spareWon(s[0])}(${s[1]||'12월 28일 확인'})을 넣었습니다.${s[2]&&s[2]<5?` 거래 표본이 ${s[2]}개뿐이라 오차가 클 수 있습니다.`:''} 챌섭 값과 다를 수 있으니 옥션 최저가로 고치면 더 정확합니다.`:'이 장비는 공개 시세를 찾지 못했습니다. 옥션 최저가를 적어 주세요.'};
+function starDefault(it){const s=ENGINE.num(it.starforce),mx=Math.min(22,ENGINE.maxStar(ENGINE.starLv(it)));return{slot:it.slot,name:it.item_name,to:[17,18,22,mx].find(t=>t>s&&t<=mx),spare:A.star?.mine?.[it.item_name]||(spareRef(it.item_name)||[''])[0]}}
 function star(){
   const slots=A.B.items.filter(ENGINE.starable);
   if(!slots.length){$('#pane').innerHTML='<h2>직접 강화할 장비가 없습니다</h2><p class="mute">도전자 장비, 무기와 보조무기, 한도까지 강화한 장비는 빠집니다.</p>';return}
   let f=A.star;const base={shine:false,ev:{},guard:'auto',back:'auto'};
   let it=f&&slots.find(i=>i.slot===f.slot&&i.item_name===f.name);if(!it){it=slots[0];f=A.star={...base,...(f||{}),...starDefault(it)}}
   const now=ENGINE.num(it.starforce),lv=ENGINE.starLv(it),mx=Math.min(22,ENGINE.maxStar(lv));if(!(f.to>now&&f.to<=mx))f.to=starDefault(it).to;
+  f.spare=f.mine?.[it.item_name]||(spareRef(it.item_name)||[''])[0];
   const save=()=>cs.set('star',A.star),op=(v,t,c)=>`<option value="${esc(v)}"${String(v)===String(c)?' selected':''}>${esc(t)}</option>`;
   $('#pane').innerHTML=`<h2>강화비와 아이템 값을 비교합니다</h2><p>지금 낀 장비와 목표 성을 고르면 파괴와 복구까지 넣은 평균 비용을 구하고, 그 메소로 무엇을 살 수 있는지 알려 드립니다.</p>
   <div class="fields cubef"><label class="w2">장비<select id="sslot" aria-label="장비">${slots.map(i=>op(i.slot,`${i.slot} · ${i.item_name} ${ENGINE.num(i.starforce)}성`,f.slot)).join('')}</select></label><label>목표<select id="sto" aria-label="목표 성">${Array.from({length:mx-now},(_,i)=>now+1+i).map(s=>op(s,s+'성',f.to)).join('')}</select></label><label>예비 1개 값(억)<input id="sspare" inputmode="decimal" placeholder="옥션 최저가" value="${esc(f.spare)}"></label></div>
-  <p class="mute" style="margin-top:8px">예비는 터졌을 때 복구에 쓰는 같은 장비입니다. 옵션과 강화가 없는 것이면 됩니다.</p>
+  <p class="mute" style="margin-top:8px">예비는 터졌을 때 복구에 쓰는 같은 장비입니다. 옵션과 강화가 없는 것이면 됩니다. <span id="snote">${esc(spareNote(it.item_name,f))}</span> 적은 값은 장비마다 따로 저장됩니다.</p>
+  <p class="bad" id="sask"${spareAsk(it.item_name,f)?'':' hidden'}>${esc(spareAsk(it.item_name,f))}</p>
   <h3>이벤트</h3><div class="buffs"><label class="check"><input type="checkbox" id="sshine" ${f.shine?'checked':''}><span><b>샤이닝 스타포스</b> <span class="mute">비용·파괴·복구 할인을 한꺼번에</span></span></label>${EVS.map(([k,t],i)=>`<label class="check"><input type="checkbox" data-ev="${k}" ${f.ev[k]||(f.shine&&i<3)?'checked':''} ${f.shine&&i<3?'disabled':''}><span>${t}</span></label>`).join('')}</div>
   <div class="fields cubef"><label class="w2">파괴방지(15~17성, 비용 3배)<select id="sguard">${op('auto','싼 쪽으로 자동',f.guard)}${op('off','쓰지 않음',f.guard)}${op('on','항상 사용',f.guard)}</select></label><label class="w2">터졌을 때<select id="sback">${op('auto','싼 쪽으로 자동',f.back)}${op('12','12성부터 다시',f.back)}${op('same','터진 성으로 복구',f.back)}</select></label></div>
   <div id="sres"></div>
-  <h3>계산 기준</h3><ul class="notes"><li>2026년 3월 19일 개편 뒤 규칙입니다. 실패하면 성이 유지되고, 스타캐치 보정은 늘 붙습니다. 터지면 같은 장비와 메소로 원래 성까지 복구하거나, 같은 장비 1개로 12성부터 다시 올립니다.</li><li>복구 규칙은 넥슨 업데이트 공지, 성공·파괴 확률과 복구 메소는 나무위키 표를 2026년 12월 28일에 확인했습니다. 챌린저스 월드에만 있는 스타포스 규칙은 찾지 못해 일반 월드와 같다고 봅니다.</li><li>비용 할인은 파괴방지에 더 내는 메소에는 붙지 않습니다. MVP와 PC방 할인은 넣지 않았습니다.</li><li>5·10·15성 100%는 2025년 7월 뒤로 열린 기록을 찾지 못했습니다. 이벤트가 함께 열리는지는 그 주 공지에서 확인하세요.</li><li>22성까지만 계산합니다. 도전자 장비, 무기, 보조무기, 슈페리얼 장비는 뺐습니다.</li>${lv<=160?'<li>17성까지는 챌린저스 보상인 스타포스 17성 강화권(160제)이 있으면 강화비가 들지 않습니다.</li>':''}</ul>`;
+  <h3>계산 기준</h3><ul class="notes"><li>2026년 3월 19일 개편 뒤 규칙입니다. 실패하면 성이 유지되고, 스타캐치 보정은 늘 붙습니다. 터지면 같은 장비와 메소로 원래 성까지 복구하거나, 같은 장비 1개로 12성부터 다시 올립니다.</li><li>복구 규칙은 넥슨 업데이트 공지, 성공·파괴 확률과 복구 메소는 나무위키 표를 2026년 12월 28일에 확인했습니다. 챌린저스 월드에만 있는 스타포스 규칙은 찾지 못해 일반 월드와 같다고 봅니다.</li><li>예비 값은 노작 장비의 공개 시세이고, 챌린저스 월드만의 값이 아닙니다. 2026년 12월 28일에 확인했습니다.</li><li>방어구와 여명 장신구는 아이템프라이스의 노작기준가입니다. 옥션에서 실제로 팔린 노작 또는 노작에 가까운 장비를 날짜별로 모은 값이고, 계산식과 어느 월드인지는 사이트에 나와 있지 않습니다. 나머지 장신구는 에브리메이플의 중앙값입니다.</li><li>비용 할인은 파괴방지에 더 내는 메소에는 붙지 않습니다. MVP와 PC방 할인은 넣지 않았습니다.</li><li>5·10·15성 100%는 2025년 7월 뒤로 열린 기록을 찾지 못했습니다. 이벤트가 함께 열리는지는 그 주 공지에서 확인하세요.</li><li>22성까지만 계산합니다. 도전자 장비, 무기, 보조무기, 슈페리얼 장비는 뺐습니다.</li>${lv<=160?'<li>17성까지는 챌린저스 보상인 스타포스 17성 강화권(160제)이 있으면 강화비가 들지 않습니다.</li>':''}</ul>`;
   const re=()=>{save();const y=scrollY;star();scrollTo(0,y)};
   $('#sslot').onchange=e=>{const i=slots.find(x=>x.slot===e.target.value);A.star={...f,...starDefault(i)};re()};$('#sto').onchange=e=>{f.to=+e.target.value;save();starResult(it)};
-  $('#sspare').oninput=e=>{f.spare=e.target.value;save();starResult(it)};$('#sshine').onchange=e=>{f.shine=e.target.checked;if(f.shine)['sale','safe','fix'].forEach(k=>delete f.ev[k]);re()};
+  $('#sspare').oninput=e=>{f.mine={...f.mine};if(e.target.value.trim())f.mine[it.item_name]=e.target.value;else delete f.mine[it.item_name];f.spare=e.target.value.trim()||(spareRef(it.item_name)||[''])[0];$('#snote').textContent=spareNote(it.item_name,f);$('#sask').textContent=spareAsk(it.item_name,f);$('#sask').hidden=!spareAsk(it.item_name,f);save();starResult(it)};$('#sshine').onchange=e=>{f.shine=e.target.checked;if(f.shine)['sale','safe','fix'].forEach(k=>delete f.ev[k]);re()};
   document.querySelectorAll('[data-ev]').forEach(x=>x.onchange=()=>{f.ev[x.dataset.ev]=x.checked;save();starResult(it)});
   $('#sguard').onchange=e=>{f.guard=e.target.value;save();starResult(it)};$('#sback').onchange=e=>{f.back=e.target.value;save();starResult(it)};
   starResult(it);
