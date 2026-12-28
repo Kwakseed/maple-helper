@@ -26,7 +26,7 @@ header form{display:flex;gap:8px;margin-left:auto;align-items:center}header inpu
 @media (prefers-color-scheme:dark){#msg.err{color:#2a0f0f}}
 main{display:grid;grid-template-columns:392px minmax(0,1fr);gap:28px;padding:24px;max-width:1360px;margin:0 auto;align-items:start}
 .setup{grid-column:1/-1;max-width:720px}.setup ol{padding-left:22px}.setup li{margin:0 0 10px}
-.startrow{display:flex;gap:8px;margin:14px 0 10px;max-width:520px}.startrow input{font-size:17px;padding:11px 13px}.startrow button{font-size:16px;padding:0 22px}details.own{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}details.own summary{cursor:pointer;color:var(--mute)}details.own[open] summary{margin-bottom:12px}
+.first #load{display:none}.startrow{display:flex;gap:8px;margin:14px 0 10px;max-width:520px}.startrow input{font-size:17px;padding:11px 13px}.startrow button{font-size:16px;padding:0 22px}details.own{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}details.own summary{cursor:pointer;color:var(--mute)}details.own[open] summary{margin-bottom:12px}
 .keyrow{display:flex;gap:8px;margin:14px 0 8px}
 .check{display:flex;gap:8px;align-items:center;margin-bottom:16px}.check input{width:auto}
 aside{position:sticky;top:20px}
@@ -1006,7 +1006,8 @@ const rate=(b,buff)=>ENGINE.bossRate(A.B,b,{adj:adj(),hexa:HX(),refFrag:A.opt.re
 const adj=()=>A.opt.adj??(A.B?.S.clsName==='미하일'?1.09:1);
 
 /* 화면 */
-function view(v,own){A.view=v;v==='setup'?setup(own):app()}
+/* 첫 화면에는 가운데 닉네임 칸이 있으므로 위쪽 입력줄을 숨긴다 */
+function view(v,own){A.view=v;document.body.classList.toggle('first',!!RELAY&&v==='setup');v==='setup'?setup(own):app()}
 /* open: 키 입력 안내를 펼친다. 조회 서버를 못 쓸 때와 'API 키' 버튼을 눌렀을 때만 켠다 */
 function setup(open){
   const own=`<p class="mute">키는 이 컴퓨터의 브라우저에만 저장되고 넥슨 서버로만 전송됩니다. 다른 사람이나 채팅창에 붙여넣지 마세요.</p>
@@ -1021,7 +1022,7 @@ function setup(open){
   :`<section class="setup"><h2>API 키를 한 번만 등록하면 됩니다</h2>${own}
   <button id="demo">키 없이 예시 캐릭터로 둘러보기</button>${forget}</section>`;
   if($('#start'))$('#start').onsubmit=e=>{e.preventDefault();const n=$('#nick2').value.trim();if(!n)return say('닉네임을 입력하세요.',true);$('#nick').value=n;const b=$('#start button');b.disabled=true;load(n).finally(()=>b.disabled=false)};
-  $('#keyform').onsubmit=e=>{e.preventDefault();A.key=$('#key').value.trim();$('#keep').checked?store.set('key',A.key):store.del('key');if(!A.key)return say('API 키를 입력하세요.',true);const n=$('#nick').value.trim();n?load(n):say('키를 저장했습니다. 위에 닉네임을 입력하고 불러오기를 누르세요.')};
+  $('#keyform').onsubmit=e=>{e.preventDefault();A.key=$('#key').value.trim();$('#keep').checked?store.set('key',A.key):store.del('key');if(!A.key)return say('API 키를 입력하세요.',true);const n=($('#nick2')||$('#nick')).value.trim();$('#nick').value=n;n?load(n):say('키를 저장했습니다. 위에 닉네임을 입력하고 불러오기를 누르세요.')};
   $('#demo').onclick=()=>{become('예시');A.raw=SAMPLE;A.sample=true;A.time=null;rebuild();say('예시 캐릭터입니다. 실제 인물이 아닌 가상 데이터입니다.');view('app')};
   if($('#forget'))$('#forget').onclick=()=>{A.key='';store.del('key');say('저장된 키를 지웠습니다.');setup(true)};
 }
