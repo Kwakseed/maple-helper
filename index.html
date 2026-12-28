@@ -55,7 +55,7 @@ th,td{padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:24px}
 .fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}.fields label{font-size:13px;color:var(--mute)}.fields .w2{grid-column:span 2}
 .price{width:76px;padding:6px 8px}
-.goal{display:flex;gap:6px;margin:0 0 14px}.goal button[aria-pressed=true]{background:var(--navy);color:var(--navy-ink)}
+.goal{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}.goal button[aria-pressed=true]{background:var(--navy);color:var(--navy-ink)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.row input{width:120px}
 .preview{background:var(--well);padding:10px 12px;border-radius:4px;margin-top:12px;min-height:44px}
 .units{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 0 20px;padding:0;list-style:none}.units b{color:var(--gold)}
@@ -736,6 +736,8 @@ const ENGINE = (() => {
   /* ───────── 큐브(잠재능력 재설정) ─────────
      등급 상승 확률·천장·줄별 등급 확률: 넥슨 공식 확률 공개(블랙 큐브·잠재능력 재설정, 에디셔널 잠재능력 재설정).
      1회 비용과 옵션별 가중치: 나무위키(2026-12-26~27 판). 무기·보조무기·엠블렘·장신구 등은 다른 확률표와 맞춰 봄. 2026-12-28 확인.
+     방어구·장신구 에디셔널 수치: 유니크·레전드리는 넥슨 2023-04-20 업데이트 공지, 레어·에픽과 가중치는 나무위키(CC BY-NC-SA 2.0 KR).
+     장신구의 에디셔널 크뎀 1%는 본문 설명과 가중치 합이 맞지 않아 '기타'로 둠.
      비용 단위는 억, 등급 순서는 레어·에픽·유니크·레전드리 */
   const GR = ['레어', '에픽', '유니크', '레전드리'];
   const CUBE = {
@@ -747,7 +749,7 @@ const ENGINE = (() => {
   const isWeap = p => ['무기', '보조무기', '포스실드', '엠블렘'].includes(p);
   /* 가중치 합 [에픽, 유니크, 레전드리] */
   const SUM = { 무기: [92, 86, 123], 엠블렘: [92, 80, 105], 보조무기: [92, 102, 141], 포스실드: [82, 102, 141], 모자: [70, 104, 123], 상의: [76, 124, 117], 하의: [70, 104, 99], 신발: [70, 104, 108], 장갑: [82, 112, 120], 망토: [70, 96, 99], 장신구: [70, 80, 117], '기계 심장': [70, 80, 81] };
-  const SUM_ADI = { 무기: [51, 34, 43, 39], 엠블렘: [51, 34, 42, 38], 보조무기: [51, 34, 43, 41], 포스실드: [51, 34, 43, 41] };
+  const SUM_ADI = { 무기: [51, 34, 43, 39], 엠블렘: [51, 34, 42, 38], 보조무기: [51, 34, 43, 41], 포스실드: [51, 34, 43, 41], 모자: [47, 50, 49, 60], 상의: [47, 50, 49, 57], 하의: [47, 50, 49, 57], 신발: [47, 50, 49, 57], 장갑: [47, 50, 49, 59], 망토: [47, 50, 49, 57], 장신구: [47, 50, 49, 58], '기계 심장': [47, 50, 49, 55] };
   /* 한 등급의 옵션 [줄 종류, 표시, 가중치, 능력치]. 딜이나 목표와 무관한 옵션은 'x' 하나로 묶는다 */
   function cubeTable(kind, part, g, lv, S) {
     const st = S.cls.main, at = S.cls.atk, o = [], W = isWeap(part), put = (k, t, w, d) => o.push({ k, t, w, d: toD(d) });
@@ -765,8 +767,16 @@ const ENGINE = (() => {
       if (g === 3 && part === '장갑') put('cd', '크뎀 8%', 12, { cd: 8 });
       if (g === 3 && part === '모자') { if (lv >= 120) { put('cool', '쿨감 1초', 9); put('cool', '쿨감 2초', 6); } }
       if (g === 3 && part === '장신구') { put('drop', '드롭률 20%', 9); put('meso', '메획 20%', 9); }
+    } else if (!W) {
+      const hi = lv > 200 ? 1 : 0, lvUp = Math.floor(Math.min(S.level, 300) / 9), m = [2, 4, 6, 8][g] + hi, al = [0, 2, 5, 6][g] + hi, f = [10, 11, 14, 16][g] + hi, fs = [10, 14, 18, 20][g] + hi;
+      put('main', `${st} ${m}%`, 2, { mainPct: m }); if (g) put('all', `올스탯 ${al}%`, 2, { mainPct: al, subPct: al });
+      put('aflat', `${at} +${f}`, 2, { atk: f }); put('sflat', `${st} +${fs}`, 3, { main: fs });
+      if (g > 1) put('lvl', `9레벨당 ${st} +${g - 1}`, 2, { main: lvUp * (g - 1) });
+      if (g === 3 && part === '장갑') put('cd', '크뎀 3%', 4, { cd: 3 });
+      if (g === 3 && /^(모자|상의|하의|신발|망토)$/.test(part)) put('cd', '크뎀 1%', 2, { cd: 1 });
+      if (g === 3 && part === '모자') put('cool', '쿨감 1초', 3);
+      if (g === 3 && part === '장신구') { put('drop', '드롭률 5%', 3); put('meso', '메획 5%', 3); }
     } else {
-      if (!SUM_ADI[part]) return null;
       const lvUp = Math.floor(Math.min(S.level, 300) / 9);
       put('main', `${st} ${v}%`, g ? 3 : 2, { mainPct: v }); if (g) put('all', `올스탯 ${a}%`, 2, { mainPct: a, subPct: a });
       put('atk', `${at} ${v}%`, g ? 2 : 1, { atkPct: v }); put('dmg', `데미지 ${v}%`, 1, { dmg: v });
@@ -790,7 +800,7 @@ const ENGINE = (() => {
     return [...M.values()];
   }
   /* 줄 조합 맞추기: 순서는 보지 않는다. any는 아무 줄, use는 딜 유효 줄 */
-  const LINE_OK = (want, k, W) => want === 'any' || want === k || (want === 'stat' && (k === 'main' || k === 'all')) || (want === 'use' && (W ? ['atk', 'boss', 'ied'] : ['main', 'all', 'cd']).includes(k));
+  const LINE_OK = (want, k, W) => want === 'any' || want === k || (want === 'stat' && (k === 'main' || k === 'all')) || (want === 'use' && (W ? ['atk', 'boss', 'ied'] : ['main', 'all', 'cd', 'aflat', 'lvl']).includes(k));
   const PERM = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
   const matchPlan = (plan, lines, W) => PERM.some(q => plan.every((w, i) => LINE_OK(w, lines[q[i]].k, W)));
 
@@ -819,12 +829,22 @@ const ENGINE = (() => {
     const m = p[3] >= 1 ? 1 : Math.floor(Math.log(1 - R()) / Math.log(1 - p[3])) + 1, fr = Math.max(0, Math.min(m, free - n));
     return { n: n + m, meso: meso + (m - fr) * C[3], grade: 3, ups, used: used + fr };
   }
-  /* o: {kind, slot, grade(지금 등급 0~3), target(목표 등급), mode:'plan'|'power', plans, unit:'ref'|'gain', value, free} */
+  const cubeArg = (kind, lv, o, p, start) => { const M = CUBE[kind]; return { cost: cubeCost(kind, lv), up: o.miracle ? M.up.map(x => x * 2) : M.up, pity: M.pity, p, start, free: Math.max(0, Math.min(2000, Math.round(num(o.free)))) }; };
+  const cubeSpread = arg => { const R = rng(20261228), runs = [], by = [0, 0, 0, 0]; for (let i = 0; i < 6000; i++) { const r = cubeRun(arg, R); runs.push(r.meso); by[r.grade]++; } runs.sort((a, b) => a - b); return { half: runs[3000], bad: runs[5400], by }; };
+  /* 옵션은 보지 않고 등급만 올린다. 목표 등급에 닿는 순간이 성공. steps는 한 등급씩 올리는 값(보상 큐브 제외) */
+  function cubeGrade(it, part, lv, o) {
+    const start = Math.max(0, Math.min(3, o.grade)), target = Math.min(3, o.target); if (start >= 3) return { err: '이미 레전드리입니다. 더 올릴 등급이 없습니다.' }; if (target <= start) return { err: '지금보다 높은 등급을 고르세요.' };
+    const to = t => [0, 1, 2, 3].map(g => g >= t ? 1 : 0), arg = cubeArg(o.kind, lv, o, to(target), start), steps = [];
+    for (let g = start; g < target; g++) { const s = cubeSolve({ ...arg, p: to(g + 1), start: g, free: 0 }); steps.push({ from: g, to: g + 1, up: arg.up[g], pity: arg.pity[g], tries: s.tries, meso: s.mean, max: arg.pity[g] * arg.cost[g] }); }
+    const { half, bad } = cubeSpread(arg);
+    return { grade: true, it, part, lv, kind: o.kind, start, target, cost: arg.cost, arg, p: arg.p, ...cubeSolve(arg), half, bad, steps };
+  }
+  /* o: {kind, slot, grade(지금 등급 0~3), target(목표 등급), mode:'plan'|'power'|'grade', plans, unit:'ref'|'gain', value, free} */
   function cubeGoal(B, o, def) {
     const it = B.items.find(i => i.slot === o.slot), part = it && partOf(it), S = B.S, kind = o.kind; if (!part) return { err: '이 부위는 재설정할 수 없습니다.' };
     const lv = num(it.item_base_option?.base_equipment_level) || itemInfo(it.item_name)?.lv || 0;
     if (lv < 100 || lv > 249) return { err: `100~249레벨 장비만 계산합니다(이 장비는 ${lv || '?'}레벨).` };
-    if (kind === 'adi' && !SUM_ADI[part]) return { err: '에디셔널은 무기, 보조무기, 엠블렘만 계산합니다. 방어구와 장신구는 옵션 수치를 확인하지 못해 넣지 않았습니다.' };
+    if (o.mode === 'grade') return cubeGrade(it, part, lv, o);
     const pt = itemPots(it), cur = readLines(kind === 'main' ? pt.pot : pt.adi, S.cls, S.level), S0 = applyDelta(S, add(zero(), cur, -1)), W = isWeap(part);
     const now = power(S, def).boss, bare = power(S0, def).boss, dealt = d => power(applyDelta(S0, d), def).boss;
     const refD = W ? { atkPct: num(o.value) } : { mainPct: num(o.value) }, need = o.mode === 'power' ? (o.unit === 'gain' ? now * (1 + num(o.value) / 100) : dealt(toD(refD))) : 0;
@@ -835,15 +855,14 @@ const ENGINE = (() => {
       p[g] = ok.reduce((s, r) => s + r.p, 0); hits[g] = ok;
     }
     if (!(p[3] > 0)) return { err: '이 목표는 나올 수 없는 조합입니다. 부위에 없는 옵션이거나 기준이 너무 높습니다.' };
-    const M = CUBE[kind], C = cubeCost(kind, lv), arg = { cost: C, up: o.miracle ? M.up.map(x => x * 2) : M.up, pity: M.pity, p, start, free: Math.max(0, Math.min(2000, Math.round(num(o.free)))) }, sol = cubeSolve(arg);
-    const R = rng(20261228), runs = [], by = [0, 0, 0, 0]; for (let i = 0; i < 6000; i++) { const r = cubeRun(arg, R); runs.push(r.meso); by[r.grade]++; } runs.sort((a, b) => a - b);
+    const arg = cubeArg(kind, lv, o, p, start), C = arg.cost, sol = cubeSolve(arg), { half, bad, by } = cubeSpread(arg);
     let w = 0, gain = 0; const mix = [];
     for (let g = 0; g <= 3; g++) if (p[g] > 0 && by[g]) for (const r of hits[g]) { const q = by[g] / 6000 * r.p / p[g]; w += q; gain += q * (r.boss / now - 1); mix.push({ key: r.key, share: q, gain: r.boss / now - 1 }); }
     const merged = Object.values(mix.reduce((a, r) => { (a[r.key] = a[r.key] || { ...r, share: 0 }).share += r.share; return a; }, {})).sort((a, b) => b.share - a.share);
     const curG = GR.indexOf(kind === 'main' ? it.potential_option_grade : it.additional_potential_option_grade), curBoss = o.mode === 'power' && now >= need * (1 - 1e-9) && curG >= target;
-    return { it, part, lv, W, kind, start, target, p, cost: C, arg, ...sol, half: runs[3000], bad: runs[5400], gain: gain / w, mix: merged, already: curBoss, curGain: now / bare - 1, hits };
+    return { it, part, lv, W, kind, start, target, p, cost: C, arg, ...sol, half, bad, gain: gain / w, mix: merged, already: curBoss, curGain: now / bare - 1, hits };
   }
-  function cubeOnce(G) { const r = cubeRun(G.arg); let x = Math.random() * G.p[r.grade]; const h = G.hits[r.grade]; let pick = h[h.length - 1]; for (const c of h) if ((x -= c.p) <= 0) { pick = c; break; } return { ...r, lines: pick.key }; }
+  function cubeOnce(G) { const r = cubeRun(G.arg); if (G.grade) return r; let x = Math.random() * G.p[r.grade]; const h = G.hits[r.grade]; let pick = h[h.length - 1]; for (const c of h) if ((x -= c.p) <= 0) { pick = c; break; } return { ...r, lines: pick.key }; }
   /* 같은 메소로 살 수 있는 아이템. 단품 목록과 가장 좋은 묶음 */
   function cubeVersus(B, def, meso, price = {}, mine = []) {
     const list = alternatives(B, def).map(a => { const id = `buy|${a.slot}|${a.name}|${a.star}|${a.spec}`, v = price[id] != null ? num(price[id]) : a.price; return { ...a, price: v, cand: { ...a.cand, price: v, spec: a.spec } }; }).filter(a => a.price > 0 && a.gain > .0005)
@@ -1156,31 +1175,31 @@ const cubeSlots=()=>A.B.items.filter(i=>{const lv=ENGINE.num(i.item_base_option?
 function cubeDefault(slot,kind){
   const i=A.B.items.find(x=>x.slot===slot),W=ENGINE.isWeap(ENGINE.partOf(i)),g=CG.indexOf(kind==='main'?i.potential_option_grade:i.additional_potential_option_grade),grade=Math.max(0,g);
   const up=!W&&grade>=2&&ENGINE.readLines(ENGINE.itemPots(i).pot,A.B.S.cls,A.B.S.level).mainPct>=15;
-  return{slot,kind,grade,target:Math.max(grade,kind==='main'?(W||up?3:2):1),mode:'plan',unit:'ref',value:kind==='adi'?12:W||up?21:15,free:'',plans:slot==='엠블렘'?[['atk','atk','atk'],['atk','atk','ied'],null]:W?(kind==='main'?[['atk','atk','atk'],['boss','boss','atk'],['boss','atk','atk']]:[['atk','atk','any'],null,null]):[['stat','stat','any'],null,null]};
+  return{slot,kind,grade,target:Math.max(grade,kind==='main'?(W||up?3:2):1),mode:'plan',unit:'ref',value:kind==='adi'?(W?12:8):W||up?21:15,free:'',plans:slot==='엠블렘'?[['atk','atk','atk'],['atk','atk','ied'],null]:W?(kind==='main'?[['atk','atk','atk'],['boss','boss','atk'],['boss','atk','atk']]:[['atk','atk','any'],null,null]):kind==='adi'?[['use','use','any'],null,null]:[['stat','stat','any'],null,null]};
 }
 function cube(){
   const slots=cubeSlots();if(!slots.length){$('#pane').innerHTML='<h2>재설정할 장비가 없습니다</h2><p class="mute">100~249레벨 장비만 계산합니다.</p>';return}
   let f=A.cube;if(!f||!slots.some(i=>i.slot===f.slot))f=A.cube=cubeDefault(slots[0].slot,'main');
   const it=slots.find(i=>i.slot===f.slot),part=ENGINE.partOf(it),W=ENGINE.isWeap(part),c=A.B.S.cls,save=()=>cs.set('cube',A.cube);
-  const K=[...(W?[['atk',c.atk],...(part==='엠블렘'?[]:[['boss','보공']]),['ied','방무'],['use','유효 아무거나'],['main',c.main],['dmg','데미지']]:[['stat',`${c.main}·올스탯`],['main',`${c.main}만`],...(part==='장갑'?[['cd','크뎀']]:[]),...(part==='모자'?[['cool','쿨감']]:[]),...(part==='장신구'?[['drop','드롭률'],['meso','메획']]:[])]),['any','아무 줄']];
+  const K=[...(W?[['atk',c.atk],...(part==='엠블렘'?[]:[['boss','보공']]),['ied','방무'],['use','유효 아무거나'],['main',c.main],['dmg','데미지']]:[['stat',`${c.main}·올스탯`],['main',`${c.main}만`],...(f.kind==='adi'?[['use','유효 아무거나'],['aflat',`${c.atk} +`],['lvl',`9레벨당 ${c.main}`]]:[]),...(part==='장갑'||f.kind==='adi'&&!/^(장신구|기계 심장)$/.test(part)?[['cd','크뎀']]:[]),...(part==='모자'?[['cool','쿨감']]:[]),...(part==='장신구'?[['drop','드롭률'],['meso','메획']]:[])]),['any','아무 줄']];
   const sel=(id,ops,v,l)=>`<select ${id} aria-label="${l}">${ops.map(([k,t])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${esc(t)}</option>`).join('')}</select>`;
-  const p=ENGINE.itemPots(it),cur=(f.kind==='main'?p.pot:p.adi).join(', '),minT=f.kind==='main'?2:1;
+  const p=ENGINE.itemPots(it),cur=(f.kind==='main'?p.pot:p.adi).join(', '),gm=f.mode==='grade',minT=gm?Math.min(3,f.grade+1):f.kind==='main'?2:1;if(f.target<minT)f.target=minT;
   $('#pane').innerHTML=`<h2>큐브 값과 아이템 값을 비교합니다</h2><p>원하는 옵션을 고르면 뜰 확률과 평균 비용을 구하고, 그 메소로 무엇을 살 수 있는지 알려 드립니다.</p>
   <div class="goal">${[['main','윗잠재'],['adi','에디셔널']].map(([k,t])=>`<button data-ck="${k}" aria-pressed="${f.kind===k}">${t}</button>`).join('')}</div>
-  <div class="fields cubef"><label class="w2">부위${sel('id="cslot"',slots.map(i=>[i.slot,`${i.slot} · ${i.item_name}`]),f.slot,'부위')}</label><label>지금 등급${sel('id="cgr"',CG.map((t,i)=>[i,t]),f.grade,'지금 등급')}</label><label>성공으로 칠 등급${sel('id="ctg"',CG.map((t,i)=>[i,i===3?t:t+' 이상']).filter(([i])=>i>=minT),f.target,'성공으로 칠 등급')}</label></div>
+  <div class="fields cubef"><label class="w2">부위${sel('id="cslot"',slots.map(i=>[i.slot,`${i.slot} · ${i.item_name}`]),f.slot,'부위')}</label><label>지금 등급${sel('id="cgr"',CG.map((t,i)=>[i,t]),f.grade,'지금 등급')}</label><label>${gm?'올릴 등급':'성공으로 칠 등급'}${sel('id="ctg"',CG.map((t,i)=>[i,i===3||gm?t:t+' 이상']).filter(([i])=>i>=minT),f.target,gm?'올릴 등급':'성공으로 칠 등급')}</label></div>
   <p class="mute" style="margin-top:8px">지금 옵션: ${esc(cur||'없음')}</p>
-  <div class="goal">${[['plan','줄 조합으로 고르기'],['power','딜 기준으로 고르기']].map(([k,t])=>`<button data-cm="${k}" aria-pressed="${f.mode===k}">${t}</button>`).join('')}</div>
-  ${f.mode==='plan'?`<p class="mute">1안부터 3안 가운데 하나라도 나오면 성공입니다. 줄 순서와 수치 크기(보공 30%, 40% 등)는 따지지 않습니다.</p><div class="plans">${[0,1,2].map(n=>{const q=f.plans[n];return`<div class="planrow"><b>${n+1}안</b>${q?q.map((v,i)=>sel(`data-pl="${n},${i}"`,K,v,`${n+1}안 ${i+1}번째 줄`)).join('')+(n?`<button class="text" data-pd="${n}">빼기</button>`:''):`<button data-pa="${n}">추가</button>`}</div>`}).join('')}</div>`
+  <div class="goal">${[['plan','줄 조합으로 고르기'],['power','딜 기준으로 고르기'],['grade','등급만 올리기']].map(([k,t])=>`<button data-cm="${k}" aria-pressed="${f.mode===k}">${t}</button>`).join('')}</div>
+  ${gm?`<p class="mute">옵션은 보지 않고, 고른 등급에 닿으면 끝냅니다.</p>`:f.mode==='plan'?`<p class="mute">1안부터 3안 가운데 하나라도 나오면 성공입니다. 줄 순서와 수치 크기(보공 30%, 40% 등)는 따지지 않습니다.</p><div class="plans">${[0,1,2].map(n=>{const q=f.plans[n];return`<div class="planrow"><b>${n+1}안</b>${q?q.map((v,i)=>sel(`data-pl="${n},${i}"`,K,v,`${n+1}안 ${i+1}번째 줄`)).join('')+(n?`<button class="text" data-pd="${n}">빼기</button>`:''):`<button data-pa="${n}">추가</button>`}</div>`}).join('')}</div>`
   :`<p class="mute">옵션 종류와 상관없이, 내 캐릭터의 보스 딜이 기준 이상 오르는 조합을 모두 성공으로 칩니다.</p><div class="row"><input id="cval" inputmode="decimal" aria-label="기준값" value="${esc(f.value)}"><select id="cunit" aria-label="기준" style="width:auto"><option value="ref"${f.unit==='ref'?' selected':''}>${W?c.atk:c.main} %급 이상</option><option value="gain"${f.unit==='gain'?' selected':''}>% 이상 지금보다 딜 상승</option></select></div>`}
   <div class="row"><label for="cfree">먼저 쓸 보상 ${f.kind==='main'?'블랙 큐브':'화이트 에디셔널 큐브'}(개)</label><input id="cfree" inputmode="numeric" placeholder="0" value="${esc(f.free)}"></div>
   <label class="check"><input type="checkbox" id="cmira" ${f.miracle?'checked':''}><span><b>미라클 타임</b> <span class="mute">등급 상승 확률 2배${f.grade>=3?', 이미 레전드리라 효과가 없습니다':''}</span></span></label>
   <div id="cres"></div>
-  <h3>계산 기준</h3><ul class="notes"><li>메소로 하는 '${f.kind==='main'?'잠재능력':'에디셔널 잠재능력'} 재설정'을 기준으로 했습니다. 등급 상승 확률과 천장, 줄별 등급 확률은 넥슨 공식 확률 공개를, 1회 비용과 옵션별 확률은 나무위키 표를 2026년 12월 28일에 확인했습니다.</li><li>천장은 0에서 시작한다고 봅니다. 이미 쌓인 횟수가 있으면 등급을 올리는 비용은 이보다 적습니다.</li><li>미라클 타임은 등급 상승 확률만 2배로 올리고, 천장 횟수와 옵션 확률은 그대로 둡니다. '쓸만한 스킬' 같은 중복 제한도 빼서 부위에 따라 확률이 1~2%쯤(확률 값의 비율) 다를 수 있습니다.</li><li>아이템 값은 '대체 아이템' 탭의 참고가이고, '스펙업 순서' 탭에서 고친 가격과 '매물 비교'에 넣은 매물도 함께 봅니다.</li>${W?'':'<li>방어구와 장신구의 에디셔널은 옵션 수치를 확인하지 못해 넣지 않았습니다.</li>'}${/^도전자의/.test(it.item_name)?'<li>도전자 장비는 나중에 바꿀 장비입니다. 무기는 해방 무기에 같은 잠재능력을 띄울 때의 값으로 보세요.</li>':''}</ul>`;
+  <h3>계산 기준</h3><ul class="notes"><li>메소로 하는 '${f.kind==='main'?'잠재능력':'에디셔널 잠재능력'} 재설정'을 기준으로 했습니다. 등급 상승 확률과 천장, 줄별 등급 확률은 넥슨 공식 확률 공개를, 1회 비용과 옵션별 확률은 나무위키 표를 2026년 12월 28일에 확인했습니다.</li><li>천장은 0에서 시작한다고 봅니다. 이미 쌓인 횟수가 있으면 등급을 올리는 비용은 이보다 적습니다.</li><li>미라클 타임은 등급 상승 확률만 2배로 올리고, 천장 횟수와 옵션 확률은 그대로 둡니다. '쓸만한 스킬' 같은 중복 제한도 빼서 부위에 따라 확률이 1~2%쯤(확률 값의 비율) 다를 수 있습니다.</li><li>아이템 값은 '대체 아이템' 탭의 참고가이고, '스펙업 순서' 탭에서 고친 가격과 '매물 비교'에 넣은 매물도 함께 봅니다.</li>${W||f.kind==='main'||gm?'':`<li>방어구와 장신구의 에디셔널 수치는 유니크와 레전드리는 넥슨 2023년 4월 20일 업데이트 공지를, 레어와 에픽은 나무위키 표를 따랐습니다. '유효 아무거나'는 ${c.main} %, 올스탯 %, ${c.atk} +, 9레벨당 ${c.main}, 크뎀입니다.${part==='장신구'?' 장신구의 크뎀 1%는 자료끼리 맞지 않아 계산에서 뺐습니다.':''}</li>`}${/^도전자의/.test(it.item_name)?'<li>도전자 장비는 나중에 바꿀 장비입니다. 무기는 해방 무기에 같은 잠재능력을 띄울 때의 값으로 보세요.</li>':''}</ul>`;
   const re=()=>{save();const y=scrollY;cube();scrollTo(0,y)},on=(s,e,g)=>document.querySelectorAll(s).forEach(x=>x[e]=()=>g(x));
-  on('[data-ck]','onclick',x=>{A.cube={...cubeDefault(f.slot,x.dataset.ck),miracle:f.miracle};re()});$('#cslot').onchange=e=>{const s=e.target.value,i=slots.find(x=>x.slot===s);A.cube=cubeDefault(s,ENGINE.isWeap(ENGINE.partOf(i))?f.kind:'main');A.cube.mode=f.mode;A.cube.miracle=f.miracle;re()};
+  on('[data-ck]','onclick',x=>{A.cube={...cubeDefault(f.slot,x.dataset.ck),miracle:f.miracle,mode:f.mode};re()});$('#cslot').onchange=e=>{const s=e.target.value;A.cube=cubeDefault(s,f.kind);A.cube.mode=f.mode;A.cube.miracle=f.miracle;re()};
   $('#cgr').onchange=e=>{f.grade=+e.target.value;f.target=Math.max(f.target,f.grade);re()};$('#ctg').onchange=e=>{f.target=+e.target.value;re()};
-  on('[data-cm]','onclick',x=>{f.mode=x.dataset.cm;re()});on('[data-pl]','onchange',x=>{const [n,i]=x.dataset.pl.split(',');f.plans[n][i]=x.value;save();cubeResult()});
-  on('[data-pa]','onclick',x=>{f.plans[x.dataset.pa]=W?['use','use','use']:['stat','stat','stat'];re()});on('[data-pd]','onclick',x=>{f.plans[x.dataset.pd]=null;re()});
+  on('[data-cm]','onclick',x=>{f.mode=x.dataset.cm;f.target=f.mode==='grade'?Math.min(3,f.grade+1):cubeDefault(f.slot,f.kind).target;f.target=Math.max(f.target,f.grade);re()});on('[data-pl]','onchange',x=>{const [n,i]=x.dataset.pl.split(',');f.plans[n][i]=x.value;save();cubeResult()});
+  on('[data-pa]','onclick',x=>{f.plans[x.dataset.pa]=W||f.kind==='adi'?['use','use','use']:['stat','stat','stat'];re()});on('[data-pd]','onclick',x=>{f.plans[x.dataset.pd]=null;re()});
   if($('#cval')){$('#cval').oninput=e=>{f.value=e.target.value;save();cubeResult()};$('#cunit').onchange=e=>{f.unit=e.target.value;f.value=f.unit==='gain'?5:W?21:15;re()}}
   $('#cmira').onchange=e=>{f.miracle=e.target.checked;save();cubeResult()};
   $('#cfree').oninput=e=>{f.free=e.target.value;save();cubeResult()};
@@ -1189,6 +1208,7 @@ function cube(){
 const pct=v=>v>=.01?(v*100).toFixed(2)+'%':v>=.0001?(v*100).toFixed(3)+'%':(v*100).toPrecision(2)+'%';
 function cubeResult(){
   const box=$('#cres'),f=A.cube,G=ENGINE.cubeGoal(A.B,f,A.opt.def);if(f.mode==='power'&&!(ENGINE.num(f.value)>0)){box.innerHTML='<div class="preview mute">기준값을 적어 주세요.</div>';return}if(G.err){box.innerHTML=`<div class="preview bad">${esc(G.err)}</div>`;return}
+  if(G.grade)return cubeGradeResult(box,G);
   const free=G.arg.free,m=G.meso,V=ENGINE.cubeVersus(A.B,A.opt.def,m,A.prices,A.cands),cb=V.combo,names=cb?Object.entries(cb.placed).map(([s,x])=>`${esc(x.name)}${x.star?` ${x.star}성`:''}`):[];
   const top=Math.max(G.start,G.target),lift=G.start<3&&G.target>G.start,cg=G.gain,bg=cb?cb.gain:0;
   const save=m>=.005&&cg>.0005&&!G.already?ENGINE.saveFor(V,m,cg):null;let head,say2='';
@@ -1209,6 +1229,18 @@ function cubeResult(){
   ${V.can.length?`<h3>${eok(m)}으로 살 수 있는 아이템</h3>${cb&&names.length>1?`<p>가장 좋은 묶음: ${names.join(', ')} <span class="mute">(${eok(cb.price)}, ${pc(bg)})</span></p>`:''}<div class="scroll"><table><thead><tr><th>아이템</th><th>부위</th><th class="n">값</th><th class="n">보스 딜</th></tr></thead><tbody>${V.can.slice(0,6).map(a=>`<tr><td><b>${esc(a.name)}</b>${a.star?` ${a.star}성`:''}<span class="sub">${esc(a.spec)}</span></td><td>${esc(a.slot)}</td><td class="n">${eok(a.price)}</td><td class="n gain">${pc(a.gain)}</td></tr>`).join('')}</tbody></table></div>`:''}
   <h3>성공했을 때 나오는 옵션</h3><div class="scroll"><table><thead><tr><th>세 줄(순서 무관)</th><th class="n">비중</th><th class="n">지금보다</th></tr></thead><tbody>${G.mix.slice(0,6).map(r=>`<tr><td>${esc(r.key)}</td><td class="n">${per(r.share)}</td><td class="n ${r.gain>0?'gain':'bad'}">${pc(r.gain)}</td></tr>`).join('')}</tbody></table></div>`;
   $('#croll').onclick=()=>{const r=ENGINE.cubeOnce(G);$('#crun').innerHTML=`<b>${r.n.toLocaleString()}번 만에 성공</b>, ${r.meso?`메소 ${eok(r.meso)} 사용`:'메소는 들지 않음'}${r.used?`, 보상 큐브 ${r.used}개 사용`:''}<span class="sub">${esc(r.lines)}${r.ups.length?` · ${r.ups.map(([g,n])=>`${n}번째에 ${g}`).join(', ')}`:''}</span>`};
+}
+/* 등급만 올릴 때: 단계별 확률과 비용, 같은 돈으로 살 수 있는 아이템 */
+function cubeGradeResult(box,G){
+  const free=G.arg.free,m=G.meso,V=ENGINE.cubeVersus(A.B,A.opt.def,m,A.prices,A.cands),cb=V.combo,names=cb?Object.entries(cb.placed).map(([s,x])=>`${esc(x.name)}${x.star?` ${x.star}성`:''}`):[],max=G.steps.reduce((s,x)=>s+x.max,0);
+  box.innerHTML=`<h2 style="margin-top:22px">${m<.005?'보상 큐브만으로 거의 올라갑니다':`${CG[G.start]}에서 ${CG[G.target]}까지 평균 ${eok(m)}`}</h2>
+  <ul class="units"><li>평균 비용 <b>${eok(m)}</b></li><li>평균 횟수 <b>${Math.round(G.tries).toLocaleString()}회</b></li><li>천장까지 갈 때 <b>${eok(max)}</b></li></ul>
+  <p class="mute">${G.half<.005?'절반 넘게는 메소를 쓰지 않고 오르고':`절반은 ${eok(G.half)} 안에 오르고`}, ${G.bad<.005?'열에 아홉은 보상 큐브로 끝납니다.':`열에 하나는 ${eok(G.bad)} 넘게 씁니다.`}${free?` 보상 큐브 ${free}개 안에 오를 확률은 <b>${pct(G.freeHit)}</b>이고, 평균 비용은 그 뒤에 드는 메소만 셌습니다.`:''}</p>
+  <div class="scroll"><table><thead><tr><th>단계</th><th class="n">1회 확률</th><th class="n">천장</th><th class="n">1회 비용</th><th class="n">평균 횟수</th><th class="n">평균 비용</th></tr></thead><tbody>${G.steps.map(s=>`<tr><td>${CG[s.from]} → ${CG[s.to]}</td><td class="n">${pct(s.up)}</td><td class="n">${s.pity}회</td><td class="n">${Math.round(G.cost[s.from]*1e4).toLocaleString()}만</td><td class="n">${s.tries.toFixed(1)}회</td><td class="n">${eok(s.meso)}</td></tr>`).join('')}</tbody></table></div>
+  ${free?'<p class="mute">단계별 값에는 보상 큐브를 넣지 않았습니다.</p>':''}
+  <div class="row"><button id="croll">목표까지 한 번 돌려 보기</button></div><div class="preview" id="crun"><span class="mute">누를 때마다 실제 확률로 처음부터 다시 돌립니다.</span></div>
+  ${cb?`<h3>${eok(m)}으로 살 수 있는 아이템</h3><p>${names.join(', ')} <span class="mute">(${eok(cb.price)}, 보스 딜 ${pc(cb.gain)})</span></p>`:''}`;
+  $('#croll').onclick=()=>{const r=ENGINE.cubeOnce(G);$('#crun').innerHTML=`<b>${r.n.toLocaleString()}번 만에 ${CG[r.grade]}</b>, ${r.meso?`메소 ${eok(r.meso)} 사용`:'메소는 들지 않음'}${r.used?`, 보상 큐브 ${r.used}개 사용`:''}${r.ups.length>1?`<span class="sub">${r.ups.map(([g,n])=>`${n}번째에 ${g}`).join(', ')}</span>`:''}`};
 }
 /* 스타포스 탭: 파괴와 복구까지 넣은 기대 비용, 같은 돈으로 살 수 있는 아이템 */
 const EVS=[['sale','강화 비용 30% 할인'],['safe','파괴 확률 30% 감소(21성 이하)'],['fix','흔적 복구 메소 20% 할인'],['plus','10성 이하 1+1'],['sure','5·10·15성 성공 100%']];
