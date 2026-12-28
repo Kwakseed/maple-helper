@@ -74,7 +74,7 @@ footer{padding:16px 24px 32px;color:var(--mute);font-size:13px;max-width:1360px;
 </header>
 <div id="msg" role="status"></div>
 <main id="main"></main>
-<footer>Data based on NEXON Open API. 게임 데이터는 평균 15분 뒤에 반영됩니다. 6차 스킬 상승폭은 메이플스캐너의 미하일 강화 순서(2026-12-28)에서 되짚은 값이고, 보스 컷은 솔로 공략 글의 전투력을 기준으로 한 참고치입니다.</footer>
+<footer>Data based on NEXON Open API. 게임 데이터는 평균 15분 뒤에 반영됩니다. 보스 컷은 솔로 공략 글의 전투력을 기준으로 한 참고치입니다.</footer>
 <script>/* 계산 엔진: API 응답 분해, 장비 교체 시 변화량, 매물 글 해석, 예산 조합 */
 const ENGINE = (() => {
   const num = v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return Number.isFinite(n) ? n : 0; };
@@ -538,7 +538,7 @@ const ENGINE = (() => {
   const ORDER = { 이지: 0, 노멀: 1, 하드: 2, 카오스: 2, 익스트림: 3 };
   function tierOf(points, done) { let cur = null, next = TIER[0]; for (let i = 0; i < TIER.length; i++) { const [n, p, b] = TIER[i]; if (points >= p && (!b || done.has(b))) { cur = TIER[i]; next = TIER[i + 1] || null; } else { next = TIER[i]; break; } } return { cur, next }; }
 
-  /* ───────── 6차 스킬(미하일) ─────────
+  /* ───────── 6차 스킬 ─────────
      조각 수: 나무위키 HEXA 매트릭스 표(2026-12-28 확인). 0→1부터 29→30까지 */
   const FRAG = {
     skill: [100,30,35,40,45,50,55,60,65,200,80,90,100,110,120,130,140,150,160,350,170,180,190,200,210,220,230,240,250,500],
@@ -550,37 +550,48 @@ const ENGINE = (() => {
   };
   /* 5차 스킬 강화 코어의 최종 데미지: 1~9레벨 11~19%, 10~19레벨 25~34%, 20~29레벨 40~49%, 30레벨 60% */
   const boostPct = L => L <= 0 ? 0 : L < 10 ? 10 + L : L < 20 ? 15 + L : L < 30 ? 20 + L : 60;
-  const lin = (first, step) => L => L <= 0 ? 0 : first + step * (L - 1);
-  /* add: 6차를 하나도 안 찍은 딜을 1로 놓았을 때 그 코어가 더하는 몫. mul: 전체에 곱해지는 버프.
-     첫 레벨과 레벨당 몫은 메이플스캐너 미하일 강화 순서(2026-12-28, 1.2.422 기준)의 단계별 상승폭에서 되짚은 값. rough는 총합만 알려져 고르게 나눈 코어 */
-  const HEXA = [
-    { id: '데들리 차지', name: '데들리 차지 VI · 파이널 어택 VI', type: 'mastery', re: /데들리 차지 VI|파이널 어택 VI/, add: lin(.0351, .0041) },
-    { id: '샤이닝 크로스', name: '샤이닝 크로스 VI', type: 'mastery', re: /샤이닝 크로스 VI/, add: lin(.0330, .0041) },
-    { id: '오펜시브 디펜스', name: '오펜시브 디펜스 VI · 소울 마제스티 VI', type: 'mastery', re: /오펜시브 디펜스 VI|소울 마제스티 VI/, add: lin(.0181, .0032) },
-    { id: '로얄 가드', name: '로얄 가드 VI · 인스톨 실드 VI', type: 'mastery', re: /로얄 가드 VI|인스톨 실드 VI/, mul: lin(.0257, .0026) },
-    { id: '소드 오브 소울 라이트', name: '소드 오브 소울 라이트 강화', type: 'boost', re: /소드 오브 소울 라이트/, add: L => .00167 * boostPct(L) },
-    { id: '클라우 솔라스', name: '클라우 솔라스 강화', type: 'boost', re: /클라우 솔라스/, add: L => .00085 * boostPct(L) },
-    { id: '라이트 오브 커리지', name: '라이트 오브 커리지 강화', type: 'boost', re: /라이트 오브 커리지/, add: lin(.0227, .0017), rough: true },
-    { id: '로 아이아스', name: '로 아이아스 강화', type: 'boost', re: /로 아이아스/, mul: lin(.0021, .0021), rough: true },
-    { id: '솔 헤카테', name: '솔 헤카테', type: 'common', re: /솔 헤카테/, add: lin(.0268, .0021), rough: true },
-    { id: '레디언스 오브 발러', name: '레디언스 오브 발러', type: 'third', re: /레디언스 오브 발러/, add: lin(.0145, .0013), rough: true },
-    { id: '나이트 임모탈스', name: '나이트 임모탈스', type: 'skill', re: /나이트 임모탈스/, add: lin(.0055, .0014) },
-    { id: '듀란달', name: '듀란달', type: 'skill', re: /듀란달/, add: lin(.0060, .0015), rough: true },
-    { id: '시그너스 팔랑크스', name: '시그너스 팔랑크스 VI', type: 'group', re: /시그너스 팔랑크스 VI/, add: lin(.0019, .0019), rough: true }
-  ];
+  /* 직업별 6차 표. hexa/build_hexa.py가 넥슨 Open API의 연무장 기록(스킬별 딜 비중)과 스킬 문구(레벨별 수치)로 만든다. 손으로 고치지 말 것
+     d 기록일, o 6차와 무관한 딜, c 코어 [이름, 조각 종류, 어림], m 버프 [코어, 0, 1, 30레벨의 배율]
+     s 스킬 [비중, 코어(-1이면 없음), 0레벨, 1레벨, 30레벨의 몫, 다른 코어가 더해 주는 몫 [코어, 1레벨, 30레벨]]. 0레벨 자리가 'b'면 강화 코어이고 뒤의 둘은 0, 1레벨의 발동 횟수 비율 */
+  const HEXJ = /*HEXJ*/{
+    "미하일": {"d":"2026-10-01","o":5.69,"c":[["듀란달","skill",0],["나이트 임모탈스","skill",1],["레디언스 오브 발러","third",1],["샤이닝 크로스 VI","mastery",0],["로얄 가드 VI/인스톨 실드 VI","mastery",1],["데들리 차지 VI/파이널 어택 VI","mastery",0],["오펜시브 디펜스 VI/소울 마제스티 VI","mastery",0],["로 아이아스","boost",1],["클라우 솔라스","boost",0],["소드 오브 소울 라이트","boost",0],["라이트 오브 커리지","boost",1],["솔 헤카테","common",1],["시그너스 팔랑크스 VI","group",1]],"s":[[0.86,11,0,0.47,1,[]],[7.42,5,0.5342,0.6434,1.0,[]],[7.95,5,0.1875,0.565,1.0,[]],[10.66,6,0.6423,0.6967,1.0,[]],[5.76,6,0.6518,0.6855,1.0,[]],[2.82,2,0.0,0.17,1.0,[]],[7.0,8,"b",1.0,1.0,[]],[9.8,12,0.7,0.7,1.0,[]],[2.63,10,0.0,0.5145,1.0,[]],[4.89,0,0.0,0.5126,1.0,[]],[4.28,11,0,0.47,1,[]],[7.46,9,"b",1.0,1.0,[]],[3.26,9,"b",1.0,1.0,[]],[17.26,3,0.5657,0.6104,1.0,[]],[2.25,1,0.0,0.17,1.0,[]]],"m":[[10,1,1.0006,1.0149],[7,1,1.0047,1.0721],[4,1,1.1217,1.184],[4,1,1.0023,1.0227]]},
+    "스트라이커": {"d":"2026-10-03","o":0.1,"c":[["뇌명벽해파","skill",0],["질도섬멸","skill",0],["해황폭쇄","third",1],["섬멸 VI/낙뢰","mastery",0],["벽력 VI","mastery",0],["태풍 VI/해신강림 VI","mastery",0],["해파 VI/해신강체","mastery",0],["신뇌합일","boost",1],["교아탄","boost",0],["뇌신창격","boost",0],["창뇌연격","boost",0],["솔 헤카테","common",1],["시그너스 팔랑크스 VI","group",1]],"s":[[0.74,11,0,0.4727,1,[]],[6.61,12,0.7,0.7,1.0,[]],[3.2,2,0.0,0.17,1.0,[]],[3.1,7,"b",1.0,1.0,[]],[8.45,3,0.0,0.2467,0.4766,[[4,0.1401,0.5234]]],[8.75,9,"b",1.0,1.0,[]],[6.56,10,"b",1.0,1.0,[]],[7.04,6,0.2259,0.4398,1.0,[]],[12.61,5,0.3895,0.477,1.0,[]],[8.0,8,"b",1.0,1.0,[]],[6.15,0,0.0,0.515,1.0,[]],[3.64,11,0,0.4727,1,[]],[15.64,3,0.6049,0.6261,0.8818,[[6,0.0159,0.1182]]],[7.09,4,0.3094,0.6717,1.0,[]],[0.49,5,0.6232,0.6848,1.0,[]],[1.84,1,0.0,0.1727,1.0,[]]],"m":[[7,1,1.0043,1.0433]]},
+    "플레임위자드": {"d":"2026-10-05","o":0.04,"c":[["이터니티","skill",0],["플레임 콘체르토","skill",0],["이그니스 레퀴엠","third",0],["오비탈 플레임 VI","mastery",0],["블레이징 익스팅션 VI","mastery",0],["오비탈 익스플로젼 VI/피닉스 드라이브 VI","mastery",0],["인페르노라이즈 VI","mastery",0],["블레이징 오비탈 플레임","boost",0],["플레임 디스차지","boost",0],["인피니티 플레임 서클","boost",0],["샐리맨더 미스칩","boost",0],["솔 헤카테","common",1],["시그너스 팔랑크스 VI","group",0]],"s":[[9.34,8,"b",1.0,1.0,[]],[5.66,10,"b",1.0,1.0,[]],[10.3,5,0.3111,0.4361,1.0,[]],[6.39,12,0.6621,0.6621,1.0,[]],[8.89,7,"b",1.0,1.0,[]],[6.27,6,0.71,0.71,1.0,[]],[7.69,4,0.3049,0.634,1.0,[]],[3.87,2,0.0,0.1585,1.0,[]],[5.86,0,0.0,0.5165,1.0,[]],[0.92,5,0.1667,0.297,1.0,[]],[4.12,11,0,0.4727,1,[]],[18.65,3,0.11,0.7219,1.0,[]],[9.17,9,"b",1.0,1.0,[]],[0.82,11,0,0.4727,1,[]],[2.01,1,0.0,0.171,1.0,[]]],"m":[]},
+    "듀얼블레이더": {"d":"2026-10-02","o":1.93,"c":[["카르마 블레이드","skill",0],["야마즈 디크리","skill",0],["암영난참","third",0],["팬텀 블로우 VI","mastery",0],["아수라 VI","mastery",0],["히든 블레이드 VI/생자필멸","mastery",0],["블레이드 퓨리 VI/써든레이드 VI","mastery",0],["블레이드 스톰","boost",0],["카르마 퓨리","boost",0],["블레이드 토네이도","boost",0],["헌티드 엣지","boost",0],["솔 헤카테","common",1],["얼티밋 다크 사이트 VI","group",0]],"s":[[12.51,9,"b",1.0,1.0,[]],[7.82,5,0.3453,0.6245,1.0,[]],[1.94,12,0.0,0.2738,1.0,[]],[7.99,5,0.0,0.3394,0.5152,[[6,0.1333,0.4848]]],[8.92,8,"b",1.0,1.0,[]],[0.64,11,0,0.4727,1,[]],[4.24,2,0.0,0.1896,1.0,[]],[20.26,3,0.5204,0.5243,0.7674,[[4,0.0269,0.1187],[6,0.0222,0.1139]]],[5.05,10,"b",1.0,1.0,[]],[6.38,0,0.0,0.5261,1.0,[]],[4.22,11,0,0.4727,1,[]],[9.3,7,"b",1.0,1.0,[]],[6.76,4,0.5045,0.5559,1.0,[]],[2.04,1,0.0,0.1721,1.0,[]]],"m":[]},
+    "아크메이지(썬,콜)": {"d":"2026-10-04","o":0.07,"c":[["프로즌 라이트닝","skill",0],["파라볼릭 볼트","skill",0],["서브제로 퍼미네이션","third",0],["체인 라이트닝 VI","mastery",0],["프로즌 오브 VI/블리자드 VI","mastery",0],["라이트닝 스피어 VI/크라이오 쇼크","mastery",0],["썬더 스피어 VI/엘퀴네스 VI","mastery",1],["프로스트 아크","boost",0],["썬더 브레이크","boost",0],["스피릿 오브 스노우","boost",0],["주피터 썬더","boost",0],["솔 헤카테","common",1],["아르카나 오버라이드 VI","group",1]],"s":[[7.43,9,"b",1.0,1.0,[]],[0.89,11,0,0.4727,1,[]],[7.15,10,"b",1.0,1.0,[]],[4.56,7,"b",1.0,1.0,[]],[9.31,4,0.1053,0.5506,1.0,[]],[3.45,2,0.0,0.117,1.0,[]],[10.45,8,"b",1.0,1.0,[]],[9.14,5,0.0,0.3306,0.5061,[[6,0.0772,0.4939]]],[0.76,6,0.5696,0.6217,1.0,[]],[5.42,0,0.0,0.5167,1.0,[]],[4.22,11,0,0.4727,1,[]],[7.36,5,0.3887,0.4894,1.0,[]],[21.74,3,0.5778,0.687,1.0,[]],[5.89,4,0.0241,0.5717,1.0,[]],[2.16,1,0.0,0.1665,1.0,[]]],"m":[[6,1,1.0145,1.0227],[12,1,1.0044,1.0369]]},
+    "캐논마스터": {"d":"2026-10-06","o":0.03,"c":[["슈퍼 캐논 익스플로젼","skill",0],["배럴 오브 몽키스","skill",0],["메가 캐논 봄바드","third",1],["캐논 버스터 VI","mastery",0],["캐논 바주카 VI/미니 캐논볼 VI/마그네틱 앵커 VI/전함 노틸러스 VI","mastery",1],["롤링 캐논 레인보우 VI","mastery",0],["몽키 퓨리어스 VI/서포트 몽키 VI","mastery",1],["빅 휴즈 기간틱 캐논볼","boost",0],["ICBM","boost",0],["스페셜 몽키 에스코트","boost",0],["풀 메이커","boost",0],["솔 헤카테","common",1],["파이렛 플래그 VI","group",1]],"s":[[4.81,10,"b",0.6667,0.7,[]],[5.95,6,0.2853,0.3349,1.0,[]],[5.27,8,"b",1.0,1.0,[]],[4.98,0,0.0,0.5167,1.0,[]],[5.16,9,"b",1.0,1.0,[]],[3.69,11,0,0.47,1,[]],[8.0,5,0.24,0.362,1.0,[]],[0.76,11,0,0.47,1,[]],[24.26,7,"b",1.0,1.0,[]],[4.4,2,0.0,0.17,1.0,[]],[6.38,4,0.2071,0.6496,1.0,[]],[24.34,3,0.5965,0.5965,0.907,[[5,0.0031,0.093]]],[1.95,1,0.0,0.1714,1.0,[]]],"m":[[4,1,1.0023,1.0227],[6,1,1.0091,1.0273],[12,1,1.0445,1.0445]]},
+    "캡틴": {"d":"2026-10-01","o":0.03,"c":[["드레드노트","skill",0],["파이어크래커","skill",0],["에어리얼 봄바드먼트","third",0],["래피드 파이어 VI","mastery",0],["배틀쉽 봄버 VI/봄바드 템페스트 VI","mastery",0],["헤드 샷 VI/퍼실레이드 VI","mastery",0],["시즈 봄버 VI/서먼 크루 VI/전함 노틸러스 VI/스트레인지 봄 VI","mastery",0],["불릿 파티","boost",0],["데드아이","boost",0],["노틸러스 어썰트","boost",0],["데스 트리거","boost",0],["솔 헤카테","common",1],["파이렛 플래그 VI","group",1]],"s":[[0.87,11,0,0.4727,1,[]],[5.9,9,"b",1.0,1.0,[]],[13.93,4,0.4512,0.4981,0.7627,[[6,0.149,0.2373]]],[3.87,2,0.0,0.3243,1.0,[]],[8.26,-1,0.6596,0.6596,0.6596,[[3,0.0681,0.3404]]],[5.94,10,"b",1.0,1.0,[]],[2.08,6,0.4808,0.5662,1.0,[]],[10.51,5,0.5953,0.7106,1.0,[]],[8.26,6,0.1554,0.5492,1.0,[]],[6.51,0,0.0,0.5204,1.0,[]],[4.11,11,0,0.4727,1,[]],[7.77,5,0.4714,0.6793,1.0,[]],[2.7,8,"b",1.0,1.0,[]],[6.81,7,"b",1.0,1.0,[]],[10.29,3,0.6967,0.7148,1.0,[]],[2.16,1,0.0,0.1693,1.0,[]]],"m":[[12,1,1.0422,1.0468]]}
+  }/*END*/;
+  const hexaCores = lv => { const t = HEXJ[lv?._j]; return t ? t.list || (t.list = t.c.map(([name, type, rough]) => ({ id: name, name: name.replace(/\//g, ' · '), type, rough: !!rough }))) : []; };
   function hexaLevels(raw, over = {}) {
-    if (raw?.basic?.character_class !== '미하일') return null;
-    const list = raw.hexa?.character_hexa_core_equipment, o = {};
-    for (const c of HEXA) { const hit = (list || []).filter(x => c.re.test(x.hexa_core_name || '')).map(x => num(x.hexa_core_level)); o[c.id] = over[c.id] != null ? num(over[c.id]) : hit.length ? Math.max(...hit) : 0; }
+    const j = raw?.basic?.character_class; if (!HEXJ[j]) return null;
+    const parts = n => String(n || '').split('/').map(x => x.replace(/ 강화$/, '').trim()), o = { _j: j };
+    for (const c of hexaCores(o)) { const mine = parts(c.id), hit = (raw.hexa?.character_hexa_core_equipment || []).filter(x => parts(x.hexa_core_name).some(p => mine.includes(p))).map(x => num(x.hexa_core_level)); o[c.id] = over[c.id] != null ? num(over[c.id]) : hit.length ? Math.max(...hit) : 0; }
     return o;
   }
-  const hexaPower = lv => { let a = 1, m = 1; for (const c of HEXA) { const L = Math.max(0, Math.min(30, lv[c.id] || 0)); if (c.add) a += c.add(L); else m *= 1 + c.mul(L); } return a * m; };
+  /* 6차를 하나도 안 찍은 딜을 1로 놓은 배율 */
+  function hexaPower(lv) {
+    const t = HEXJ[lv._j]; if (!t) return 1;
+    const line = (L, a, b) => a + (b - a) * (L - 1) / 29, run = at => {
+      let sum = t.o;
+      for (const [w, i, v0, v1, v30, extra] of t.s) {
+        const L = i < 0 ? 30 : at(i);
+        if (v0 === 'b') { sum += w * (100 + boostPct(L)) / 160 * (L ? line(L, v30, 1) : v1); continue; }
+        let v = L ? line(L, v1, v30) : v0;
+        if (L) for (const [k, a, b] of extra) if (at(k)) v += line(at(k), a, b);
+        sum += w * v;
+      }
+      return t.m.reduce((a, [i, m0, m1, m30]) => a * (at(i) ? line(at(i), m1, m30) : m0), sum);
+    };
+    t.zero = t.zero || run(() => 0);
+    return run(i => Math.max(0, Math.min(30, lv[t.c[i][0]] || 0))) / t.zero;
+  }
   const fragCost = (type, from, to) => { let s = 0; for (let i = from; i < to; i++) s += FRAG[type][i]; return s; };
-  const fragUsed = lv => HEXA.reduce((a, c) => a + fragCost(c.type, 0, lv[c.id] || 0), 0);
+  const fragUsed = lv => hexaCores(lv).reduce((a, c) => a + fragCost(c.type, 0, lv[c.id] || 0), 0);
   /* 다음 강화 구간: 10의 배수처럼 비싼 칸이 있어 한 칸씩 보지 않고, 조각당 상승폭이 가장 큰 도착 레벨을 고른다 */
   function hexaNext(lv) {
     const p0 = hexaPower(lv), out = [];
-    for (const c of HEXA) {
+    for (const c of hexaCores(lv)) {
       const L = lv[c.id] || 0; let best = null;
       for (let t = L + 1; t <= 30; t++) { const frag = fragCost(c.type, L, t), gain = hexaPower({ ...lv, [c.id]: t }) / p0 - 1; if (!best || gain / frag > best.gain / best.frag * 1.0001) best = { core: c, from: L, to: t, frag, gain }; }
       if (best) out.push(best);
@@ -589,11 +600,11 @@ const ENGINE = (() => {
   }
   /* 조각을 n개 썼을 때 가장 효율 좋게 찍은 헥사의 딜. 보스컷 기준으로 쓴다 */
   const refMemo = {};
-  function hexaRef(frags) {
-    if (refMemo[frags]) return refMemo[frags];
-    let lv = {}, used = 0; HEXA.forEach(c => lv[c.id] = 0);
+  function hexaRef(frags, job) {
+    const key = job + frags; if (refMemo[key]) return refMemo[key];
+    let lv = { _j: job }, used = 0; hexaCores(lv).forEach(c => lv[c.id] = 0);
     for (;;) { const n = hexaNext(lv).find(x => used + FRAG[x.core.type][x.from] <= frags); if (!n) break; used += FRAG[n.core.type][n.from]; lv = { ...lv, [n.core.id]: n.from + 1 }; }
-    return refMemo[frags] = hexaPower(lv);
+    return refMemo[key] = hexaPower(lv);
   }
 
   /* ───────── 스타포스 기대 비용(억) ─────────
@@ -648,7 +659,7 @@ const ENGINE = (() => {
     const f = FIELD[b.id], F = o.forces || {}, k = o.adj || 1, cp = B.cp / (b.cut * k * 1e8);
     const lvl = f ? levelRate(B.S.level - f[0]) / 1.2 : 1;
     const fr = f && f[1] && F[f[1]] ? forceRate(f[1], F[f[1]], f[2]) / (f[1] === 'arc' ? forceRate('arc', 1320, f[2]) : 1) : 1;
-    const hx = o.hexa ? hexaPower(o.hexa) / hexaRef(o.refFrag || 2000) : 1, bf = o.buff || 1;
+    const hx = o.hexa ? hexaPower(o.hexa) / hexaRef(o.refFrag || 2000, o.hexa._j) : 1, bf = o.buff || 1;
     /* 전투력에는 방어율 무시가 들어 있지 않다. 95%보다 낮으면 그만큼 깎는다 */
     const pv = x => power({ ...B.S, ied: x }, 380), ref = pv(95), ig = Math.min(1, B.S.ied ? (pv(B.S.ied).boss / ref.boss) : 1);
     return { r: cp * bf * hx * lvl * fr * ig * (o.party || 1), cp, buff: bf, hexa: hx, level: lvl, force: fr, ied: ig, kind: f && f[1], needForce: f && f[2], have: f && F[f[1]] };
@@ -888,7 +899,7 @@ const ENGINE = (() => {
   /* 지금 돈으로는 못 사지만, 모아서 사면 딜 1%당 값이 1할 넘게 싼 아이템. 두 배 반 넘게 비싼 것은 권하지 않는다 */
   const saveFor = (V, m, g) => V.far.filter(a => a.price <= Math.max(30, m * 2.5) && a.price / a.gain * 1.1 < m / g).sort((a, b) => a.price / a.gain - b.price / b.gain)[0] || null;
 
-  return { saveFor, starPlan, starRun, starSpread, starable, starLv, starDealt, partOf, isWeap, cubeGoal, cubeOnce, cubeVersus, cubeSolve, cubeRun, cubeDist, matchPlan, CUBE, num, CLASS, zero, add, readLine, readLines, itemDelta, itemPots, buildState, applyDelta, power, evaluate, bestPlace, bestCombo, cost, diagnose, unitValues, parseListing, parseListings, parsePrice, guess, starGain, maxStar, itemInfo, ITEMS, alternatives, fitted, SPEC, addGrade, setCounts, setOf, SETS, BOSS, TIER, ORDER, levelPoints, tierOf, slotsFor, STAGE, HEXA, FRAG, hexaLevels, hexaPower, hexaNext, hexaRef, fragUsed, starCost, SYM, BUFFS, baseBuffs, buffed, buffRate, FIELD, levelRate, forceRate, forces, bossRate, specOrder };
+  return { saveFor, starPlan, starRun, starSpread, starable, starLv, starDealt, partOf, isWeap, cubeGoal, cubeOnce, cubeVersus, cubeSolve, cubeRun, cubeDist, matchPlan, CUBE, num, CLASS, zero, add, readLine, readLines, itemDelta, itemPots, buildState, applyDelta, power, evaluate, bestPlace, bestCombo, cost, diagnose, unitValues, parseListing, parseListings, parsePrice, guess, starGain, maxStar, itemInfo, ITEMS, alternatives, fitted, SPEC, addGrade, setCounts, setOf, SETS, BOSS, TIER, ORDER, levelPoints, tierOf, slotsFor, STAGE, HEXJ, hexaCores, FRAG, hexaLevels, hexaPower, hexaNext, hexaRef, fragUsed, starCost, SYM, BUFFS, baseBuffs, buffed, buffRate, FIELD, levelRate, forceRate, forces, bossRate, specOrder };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE;
 </script>
@@ -999,8 +1010,9 @@ async function load(nick){
   }catch(e){say(e.message,true);if(e.code==='OPENAPI00005'||e.ask)view('setup',true)}finally{$('#go').disabled=false}
 }
 function rebuild(){A.B=ENGINE.buildState(A.raw,A.fix);A.goal=A.opt.goal||(A.B.cp<1e8?'b100':'gm');A.diag=ENGINE.diagnose(A.B,A.opt.def,A.goal)}
-/* 6차 레벨: API 값에 직접 고친 값을 덮는다. 미하일이 아니거나 정보가 없으면 null */
-const HX=()=>{if(A.B?.S.clsName!=='미하일')return null;const got=A.raw.hexa?.character_hexa_core_equipment?.length||Object.keys(A.hexaFix).length;return got?ENGINE.hexaLevels(A.raw,A.hexaFix):null};
+/* 6차 레벨: API 값에 직접 고친 값을 덮는다. 계산표가 없는 직업이거나 레벨 정보가 없으면 null */
+const hexaKnown=()=>!!ENGINE.HEXJ[A.B?.S.clsName];
+const HX=()=>{if(!hexaKnown())return null;const got=A.raw.hexa?.character_hexa_core_equipment?.length||Object.keys(A.hexaFix).length;return got?ENGINE.hexaLevels(A.raw,A.hexaFix):null};
 const buffSet=()=>A.opt.buffs?new Set(A.opt.buffs):ENGINE.baseBuffs();
 const rate=(b,buff)=>ENGINE.bossRate(A.B,b,{adj:adj(),hexa:HX(),refFrag:A.opt.refFrag||2000,forces:ENGINE.forces(A.raw),buff:buff??ENGINE.buffRate(A.B.S,buffSet(),A.opt.noble||0,A.opt.def),party:A.opt.party||1});
 const adj=()=>A.opt.adj??(A.B?.S.clsName==='미하일'?1.09:1);
@@ -1083,7 +1095,7 @@ function order(){
   const head=rows[0]?`${esc(rows[0].name)}${rows[0].from!=null?` ${rows[0].from}→${rows[0].to}`:''}부터가 가장 쌉니다`:'지금 살 만한 것이 없습니다';
   $('#pane').innerHTML=`<h2>${head}</h2><p>장비 구매, 스타포스, 심볼, 6차 스킬을 <b>100억당 보스 딜</b>로 한 줄에 세웠습니다. 위에서부터 하나씩 적용하며 매번 다시 계산했으니 순서대로 하시면 됩니다. 예산을 적으면 그 안에서 딜이 가장 많이 오르는 조합을 고릅니다.</p>
   <div class="row"><label for="bud3">예산(억)</label><input id="bud3" inputmode="decimal" value="${esc(A.budget)}"><label for="frag">솔 에르다 조각 1개(만 메소)</label><input id="frag" inputmode="decimal" value="${frag}"><button class="main" id="reorder">다시 계산</button>${Object.keys(A.prices).length?'<button class="text" id="noprice">고친 가격 지우기</button>':''}</div>
-  ${!hx?`<p class="bad">${A.B.S.clsName==='미하일'?"6차 스킬 레벨을 받지 못해 빠졌습니다. '6차 스킬' 탭에 레벨을 적으면 함께 비교합니다.":'6차 스킬은 미하일만 계산합니다.'}</p>`:''}
+  ${!hx?`<p class="bad">${hexaKnown()?"6차 스킬 레벨을 받지 못해 빠졌습니다. '6차 스킬' 탭에 레벨을 적으면 함께 비교합니다.":'이 직업의 6차 스킬은 아직 계산하지 못해 순서에서 빠졌습니다. 강화 순서를 볼 수 있는 곳은 6차 스킬 탭에 있습니다.'}</p>`:''}
   <div class="scroll"><table class="plan"><thead><tr><th>할 일</th><th class="n">비용(억)</th><th class="n">보스 딜</th><th class="n">100억당</th><th class="n">누적</th></tr></thead><tbody>${rows.map(r=>{
     const opened=base.filter(([b,x])=>x*prev<1&&x*(1+r.total)>=1).map(([b])=>b.id);prev=1+r.total;let line='';if(bud&&!cut&&r.over){cut=true;line=`<tr class="cutline"><td colspan="5">예산 ${eok(bud)}은 여기까지입니다. 아래는 메소가 더 생기면 볼 차례입니다</td></tr>`}
     const sub=[r.kind,r.text,r.frag?`조각 ${r.frag.toLocaleString()}개`:'',r.boom>.005?`평균 ${r.boom.toFixed(2)}번 터짐(예비 아이템 값 별도)`:'',r.short||'',r.wait?`${r.wait} 사는 편이 쌈`:'',r.rough?'상승폭 어림':'',r.note||''].filter(Boolean).map(esc).join(', ');
@@ -1094,16 +1106,20 @@ function order(){
   document.querySelectorAll('[data-p]').forEach(e=>e.onchange=()=>{const v=ENGINE.num(e.value);if(v>0)A.prices[e.dataset.p]=v;else delete A.prices[e.dataset.p];cs.set('prices',A.prices);const y=scrollY;order();scrollTo(0,y)});
   if($('#noprice'))$('#noprice').onclick=()=>{A.prices={};cs.del('prices');order()};
 }
+/* 직업별 6차 강화 순서 페이지(메이플스캐너) 주소 끝부분 */
+const HEXA_PAGE=Object.fromEntries('히어로 hero,팔라딘 paladin,다크나이트 darkknight,아크메이지(불.독) archmage-fp,아크메이지(썬.콜) archmage-il,비숍 bishop,보우마스터 bowmaster,신궁 marksman,패스파인더 pathfinder,나이트로드 nightlord,섀도어 shadower,듀얼블레이더 dualblade,듀얼블레이드 dualblade,캡틴 captain,바이퍼 viper,캐논슈터 cannon,캐논마스터 cannon,소울마스터 soulmaster,플레임위자드 flamewizard,윈드브레이커 windbreaker,나이트워커 nightwalker,스트라이커 striker,미하일 mihile,아란 aran,에반 evan,루미너스 luminous,메르세데스 mercedes,팬텀 phantom,은월 eunwol,블래스터 blaster,배틀메이지 battlemage,와일드헌터 wildhunter,메카닉 mechanic,제논 xenon,데몬슬레이어 demonslayer,데몬어벤져 demonavenger,카이저 kaiser,엔젤릭버스터 angelicbuster,렌 ren,카데나 cadena,칼리 kali,일리움 illium,아크 ark,아델 adele,카인 kain,호영 hoyoung,라라 lara,제로 zero,키네시스 kinesis,레테 lete'.split(',').map(x=>x.replace('.',',').split(' ')));
 function hexa(){
-  if(A.B.S.clsName!=='미하일'){$('#pane').innerHTML='<h2>6차 스킬은 미하일만 계산합니다</h2><p class="mute">다른 직업은 스킬별 딜 비중 자료를 넣지 않았습니다.</p>';return}
-  const E=ENGINE,lv=E.hexaLevels(A.raw,A.hexaFix),nx=E.hexaNext(lv),frag=(A.opt.frag||540)/1e4,by=Object.fromEntries(nx.map(n=>[n.core.id,n])),z=Object.fromEntries(E.HEXA.map(c=>[c.id,0])),p=E.hexaPower(lv);
-  const list=E.HEXA.slice().sort((a,b)=>{const x=by[a.id],y=by[b.id];return (y?y.gain/y.frag:0)-(x?x.gain/x.frag:0)});
+  if(!hexaKnown()){
+    const n=A.B.S.clsName,k=HEXA_PAGE[n.replace(/\s/g,'')],own=A.raw.hexa?.character_hexa_core_equipment||[];
+    $('#pane').innerHTML=`<h2>6차 강화 순서는 메이플스캐너에서 확인하세요</h2><p>${esc(n)}의 6차 강화 효율은 아직 계산하지 못합니다. 지금 계산하는 직업은 ${Object.keys(ENGINE.HEXJ).join(', ')||'없음'}입니다. 다른 직업의 순서와 상승폭은 아래 페이지에 정리돼 있습니다.</p><p><a href="https://maplescanner.com/guide/hexa/${k?k+'/':''}" target="_blank" rel="noopener">${k?esc(n)+' 6차 강화 순서 보기':'직업별 6차 강화 순서 보기'}</a> <span class="mute">(메이플스캐너, 새 창)</span></p>${own.length?`<h3>지금 코어 레벨</h3><div class="scroll"><table class="plan"><thead><tr><th>코어</th><th>종류</th><th class="n">레벨</th></tr></thead><tbody>${own.map(c=>`<tr><td><b>${esc(c.hexa_core_name)}</b></td><td>${esc(c.hexa_core_type||'')}</td><td class="n">${ENGINE.num(c.hexa_core_level)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">6차 코어 정보를 받지 못했습니다.</p>'}`;return}
+  const E=ENGINE,lv=E.hexaLevels(A.raw,A.hexaFix),nx=E.hexaNext(lv),frag=(A.opt.frag||540)/1e4,by=Object.fromEntries(nx.map(n=>[n.core.id,n])),T=E.HEXJ[lv._j],p=E.hexaPower(lv);
+  const list=E.hexaCores(lv).slice().sort((a,b)=>{const x=by[a.id],y=by[b.id];return (y?y.gain/y.frag:0)-(x?x.gain/x.frag:0)});
   $('#pane').innerHTML=`<h2>${nx[0]?`다음은 ${esc(nx[0].core.name)} ${nx[0].from}→${nx[0].to}입니다`:'모든 코어가 만렙입니다'}</h2>
   <p>지금까지 찍은 6차 스킬이 보스 딜을 <b class="gain">${pc(p-1)}</b> 올리고 있습니다. 여기에 쓴 조각은 솔 야누스를 빼고 ${E.fragUsed(lv).toLocaleString()}개입니다.</p>
   ${A.raw.hexa?.character_hexa_core_equipment?.length?'':'<p class="bad">6차 정보를 받지 못했습니다. 아래 레벨 칸에 직접 적어 주세요.</p>'}
   <div class="scroll"><table class="plan"><thead><tr><th>코어</th><th>레벨</th><th>다음 구간</th><th class="n">조각</th><th class="n">메소</th><th class="n">보스 딜</th><th class="n">조각 100개당</th></tr></thead><tbody>${list.map(c=>{const n=by[c.id];return`<tr><td><b>${esc(c.name)}</b>${c.rough?'<span class="sub">상승폭 어림</span>':''}</td><td><input class="price lv" data-hx="${esc(c.id)}" inputmode="numeric" aria-label="${esc(c.name)} 레벨" value="${lv[c.id]}"></td><td>${n?`${n.from}→${n.to}`:'만렙'}</td><td class="n">${n?n.frag.toLocaleString():''}</td><td class="n">${n?eok(n.frag*frag):''}</td><td class="n gain">${n?pc(n.gain):''}</td><td class="n">${n?pc(n.gain/n.frag*100):''}</td></tr>`}).join('')}</tbody></table></div>
   ${Object.keys(A.hexaFix).length?'<button class="text" id="hxreset">고친 레벨 되돌리기</button>':''}
-  <h3>계산 방식</h3><ul class="notes"><li>코어마다 보스전에서 차지하는 딜 비중에 레벨별 데미지를 곱했습니다. 비중은 메이플스캐너 미하일 강화 순서(2026-12-28)의 단계별 상승폭에서 되짚었습니다.</li><li>'상승폭 어림'은 만렙까지의 총합만 공개돼 레벨마다 고르게 나눈 코어입니다. 듀란달처럼 10, 20, 30레벨에 효과가 몰린 코어는 실제와 차이가 있습니다.</li><li>다음 구간은 조각당 상승폭이 가장 큰 도착 레벨입니다. 9→10처럼 비싼 칸은 그 뒤 레벨까지 묶어서 봅니다.</li><li>쿨타임 감소, 시드링, 극딜 숙련도는 넣지 않았습니다.</li></ul>`;
+  <h3>계산 방식</h3><ul class="notes"><li>스킬별 딜 비중에 레벨별 스킬 수치를 곱했습니다. 비중은 넥슨 Open API의 연무장 기록(${esc(T.d)}, 모든 코어 30레벨, 한 명) 하나에서 가져왔고, 수치는 게임 안 스킬 설명입니다. 스펙과 딜 사이클이 다르면 비중도 달라집니다.</li><li>'상승폭 어림'은 스킬 설명만으로 딜을 정확히 알 수 없는 코어입니다. 솔 헤카테와 버프가 붙은 코어가 여기에 들어갑니다.</li><li>0→1레벨은 4차나 5차 스킬의 설명과 견준 값이라 그 뒤 레벨보다 오차가 큽니다.</li><li>다음 구간은 조각당 상승폭이 가장 큰 도착 레벨입니다. 9→10처럼 비싼 칸은 그 뒤 레벨까지 묶어서 봅니다.</li><li>쿨타임 감소, 시드링, 극딜 숙련도는 넣지 않았습니다.</li></ul>`;
   document.querySelectorAll('[data-hx]').forEach(e=>e.onchange=()=>{A.hexaFix[e.dataset.hx]=Math.max(0,Math.min(30,Math.round(E.num(e.value))));cs.set('hexa',A.hexaFix);const y=scrollY;hexa();scrollTo(0,y)});
   if($('#hxreset'))$('#hxreset').onclick=()=>{A.hexaFix={};cs.del('hexa');hexa()};
 }
@@ -1285,7 +1301,7 @@ function boss(){
   <h3>보스에 들어갈 때 쓰는 도핑과 버프</h3><div class="buffs">${E.BUFFS.map(x=>`<label class="check"><input type="checkbox" data-buff="${x.id}" ${on.has(x.id)?'checked':''}><span>${esc(x.name)} <span class="mute">${esc(x.eff)}</span></span></label>`).join('')}
   <label class="check"><span>길드 노블(보공, 뎀, 크뎀, 방무 각)</span><input class="price" id="noble" inputmode="numeric" value="${A.opt.noble||0}" style="width:64px"><span>%</span></label>
   <label class="check"><span>인원</span><select id="party" style="width:auto">${[1,2,3].map(n=>`<option value="${n}"${n===pt?' selected':''}>${n===1?'솔로':`나와 같은 스펙 ${n}명`}</option>`).join('')}</select></label></div>
-  <p>고른 도핑은 기본 도핑만 썼을 때의 <b>×${bf.toFixed(2)}</b>입니다.${hx?` 6차 스킬은 컷 기준의 ×${(E.hexaPower(hx)/E.hexaRef(A.opt.refFrag||2000)).toFixed(2)}입니다.`:' 6차 정보가 없어 스킬 차이는 넣지 못했습니다.'}${pt>1?' 챌린저스 점수는 1인 격파만 인정됩니다.':''}</p>
+  <p>고른 도핑은 기본 도핑만 썼을 때의 <b>×${bf.toFixed(2)}</b>입니다.${hx?` 6차 스킬은 컷 기준의 ×${(E.hexaPower(hx)/E.hexaRef(A.opt.refFrag||2000,hx._j)).toFixed(2)}입니다.`:' 6차 정보가 없어 스킬 차이는 넣지 못했습니다.'}${pt>1?' 챌린저스 점수는 1인 격파만 인정됩니다.':''}</p>
   <p class="mute">배율 100%가 솔로 컷입니다. 필요 전투력은 공략 글의 솔로 컷에 직업 보정 ${k}배를 곱했고, 그 컷은 처음부터 체크된 네 가지 도핑을 쓰고 노블은 없으며 보스보다 5레벨 높고 방어율 무시 95%와 요구 포스를 채운 상태로 봅니다. '추정'은 비슷한 보스로 어림한 값입니다.</p>
   <div class="scroll"><table><thead><tr><th>1인 격파</th><th class="n">점수</th><th class="n">필요 전투력</th><th class="n">배율</th><th>지금 상태</th></tr></thead><tbody>${E.BOSS.slice().sort((a,b)=>a.cut-b.cut).map(row).join('')}</tbody></table></div>`;
   const keep=()=>{cs.set('opt',A.opt);const y=scrollY;boss();scrollTo(0,y)};document.querySelectorAll('[data-buff]').forEach(e=>e.onchange=()=>{const s=buffSet();e.checked?s.add(e.dataset.buff):s.delete(e.dataset.buff);A.opt.buffs=[...s];keep()});$('#noble').onchange=e=>{A.opt.noble=Math.max(0,Math.min(45,E.num(e.target.value)));keep()};$('#party').onchange=e=>{A.opt.party=+e.target.value;keep()};
