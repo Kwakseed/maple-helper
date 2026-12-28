@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>챌섭 템세팅 도우미</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+:root{--bg:#e6ecf2;--panel:#fbfcfe;--well:#d6e0ea;--ink:#18283a;--mute:#53667a;--line:#c2cfdb;--navy:#23466e;--navy-ink:#fff;--gold:#8a6100;--goldbg:#f7dc8c;--good:#1d7a4c;--bad:#b23a3a;--rare:#3c9ad6;--epic:#8d5fd3;--uniq:#d99a00;--lege:#5da130}
+@media (prefers-color-scheme:dark){:root{--bg:#17222f;--panel:#1f2d3d;--well:#142030;--ink:#e4ecf5;--mute:#9db0c3;--line:#34485d;--navy:#7fb2ea;--navy-ink:#10202f;--gold:#f3c85a;--goldbg:#5c4712;--good:#6fd09c;--bad:#f08d8d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Pretendard Variable",Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:7px 9px;width:100%;min-width:0}
+textarea{resize:vertical;min-height:150px;line-height:1.5}
+button{border:1px solid var(--navy);background:transparent;color:var(--navy);border-radius:4px;padding:7px 14px;cursor:pointer;white-space:nowrap}
+button.main{background:var(--navy);color:var(--navy-ink)}
+button.text{border:0;padding:4px 6px;text-decoration:underline;text-underline-offset:3px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--uniq);outline-offset:2px}
+h1{font-size:20px;margin:0;font-weight:750;letter-spacing:-.02em}h2{font-size:19px;margin:0 0 4px;letter-spacing:-.02em}h3{font-size:15px;margin:24px 0 8px}
+p{margin:0 0 12px;max-width:66ch}.mute{color:var(--mute)}
+header{display:flex;gap:14px 20px;align-items:center;flex-wrap:wrap;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--panel)}
+header form{display:flex;gap:8px;margin-left:auto;align-items:center}header input{width:170px}
+#msg{padding:10px 24px;background:var(--goldbg);display:none}#msg.on{display:block}#msg.err{background:var(--bad);color:#fff}
+@media (prefers-color-scheme:dark){#msg.err{color:#2a0f0f}}
+main{display:grid;grid-template-columns:392px minmax(0,1fr);gap:28px;padding:24px;max-width:1360px;margin:0 auto;align-items:start}
+.setup{grid-column:1/-1;max-width:720px}.setup ol{padding-left:22px}.setup li{margin:0 0 10px}
+.keyrow{display:flex;gap:8px;margin:14px 0 8px}
+.check{display:flex;gap:8px;align-items:center;margin-bottom:16px}.check input{width:auto}
+aside{position:sticky;top:20px}
+.who{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:2px}.who b{font-size:18px}
+.cp{font-size:30px;font-weight:760;letter-spacing:-.03em;line-height:1.2}
+.eq{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;background:var(--well);padding:12px;border:1px solid var(--line);border-radius:6px;margin:14px 0 12px}
+.slot{min-height:76px;position:relative;border:2px solid var(--line);background:var(--panel);border-radius:4px;padding:0;color:var(--ink);overflow:hidden;white-space:normal;display:flex;align-items:center;justify-content:center}
+.slot.none{visibility:hidden}.slot.empty{opacity:.45;font-size:11px;cursor:default}
+.slot[data-g="레어"]{border-color:var(--rare)}.slot[data-g="에픽"]{border-color:var(--epic)}.slot[data-g="유니크"]{border-color:var(--uniq)}.slot[data-g="레전드리"]{border-color:var(--lege)}
+.slot img{max-width:62%;max-height:52%;image-rendering:pixelated;margin:12px 0 14px}
+.slot .nm{font-size:11px;line-height:1.2;padding:14px 2px 16px;word-break:keep-all;letter-spacing:-.02em}
+a{color:var(--navy)}
+.slot .st{position:absolute;top:0;right:0;padding:0 3px;font-size:11px;line-height:15px;color:var(--mute);background:var(--panel);border-radius:0 0 0 3px}
+.slot .up{position:absolute;left:0;right:0;bottom:0;font-size:11.5px;line-height:16px;background:var(--goldbg);color:var(--ink);font-weight:650}
+.slot[aria-pressed=true]{box-shadow:0 0 0 3px var(--navy)}
+.legend{font-size:13px;color:var(--mute);margin-bottom:12px}
+#detail{border-top:1px solid var(--line);padding-top:12px;font-size:14px}#detail ul{margin:4px 0 0;padding-left:18px}
+nav{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:20px;flex-wrap:wrap}
+nav button{border:0;border-radius:0;padding:9px 14px;color:var(--mute);margin-bottom:-2px;border-bottom:3px solid transparent}
+nav button[aria-selected=true]{color:var(--ink);font-weight:700;border-bottom-color:var(--navy)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;white-space:nowrap}
+th,td{padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}td.n,th.n{text-align:right;white-space:nowrap}
+.gain{color:var(--gold);font-weight:700}.good{color:var(--good);font-weight:600}.bad{color:var(--bad)}
+.sub{display:block;font-size:13px;color:var(--mute)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:24px}
+.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}.fields label{font-size:13px;color:var(--mute)}.fields .w2{grid-column:span 2}
+.price{width:76px;padding:6px 8px}
+.goal{display:flex;gap:6px;margin:0 0 14px}.goal button[aria-pressed=true]{background:var(--navy);color:var(--navy-ink)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.row input{width:120px}
+.preview{background:var(--well);padding:10px 12px;border-radius:4px;margin-top:12px;min-height:44px}
+.units{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 0 20px;padding:0;list-style:none}.units b{color:var(--gold)}
+.bar{height:10px;background:var(--well);border-radius:2px;overflow:hidden;margin:6px 0 4px}.bar i{display:block;height:100%;background:var(--navy)}
+td .sub.good{color:var(--good)}tr.cutline td{background:var(--goldbg);font-weight:650;padding:6px 10px}tr.over{opacity:.62}.notes{padding-left:18px;max-width:72ch;margin:0 0 20px}.notes li{margin:0 0 6px}.buffs{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:4px 20px;margin:0 0 10px}.buffs .check{margin:0;align-items:baseline}.buffs input[type=checkbox]{flex:none}.price.lv{width:56px}
+footer{padding:16px 24px 32px;color:var(--mute);font-size:13px;max-width:1360px;margin:0 auto}
+@media (max-width:980px){main{grid-template-columns:minmax(0,1fr);padding:18px 16px}aside{position:static;max-width:440px}.two{grid-template-columns:minmax(0,1fr)}header{padding:12px 16px}header form{margin-left:0;width:100%}header input{flex:1}}
+@media (max-width:520px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header>
+  <h1>챌섭 템세팅 도우미</h1>
+  <form id="load"><input id="nick" placeholder="캐릭터 닉네임" aria-label="캐릭터 닉네임" autocomplete="off"><button class="main" id="go">불러오기</button><button type="button" id="keybtn">API 키</button></form>
+</header>
+<div id="msg" role="status"></div>
+<main id="main"></main>
+<footer>Data based on NEXON Open API. 게임 데이터는 평균 15분 뒤에 반영됩니다. 6차 스킬 상승폭은 메이플스캐너의 미하일 강화 순서(2026-12-28)에서 되짚은 값이고, 보스 컷은 솔로 공략 글의 전투력을 기준으로 한 참고치입니다.</footer>
+<script>/* 계산 엔진: API 응답 분해, 장비 교체 시 변화량, 매물 글 해석, 예산 조합 */
+const ENGINE = (() => {
+  const num = v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return Number.isFinite(n) ? n : 0; };
+
+  /* 직업별 주스탯/부스탯. passive는 확인된 직업만 넣고 나머지는 보정 탭에서 맞춘다 */
+  const CLASS = {};
+  const reg = (names, main, sub) => names.forEach(n => CLASS[n] = { main, sub, atk: main === 'INT' ? '마력' : '공격력', pMain: 0, pAtk: 0 });
+  reg(['히어로','팔라딘','다크나이트','소울마스터','미하일','스트라이커','아란','블래스터','데몬슬레이어','데몬 슬레이어','카이저','아델','제로','바이퍼','캐논슈터','캐논마스터','은월','아크','렌'], 'STR', ['DEX']);
+  reg(['보우마스터','신궁','패스파인더','윈드브레이커','와일드헌터','메르세데스','카인','캡틴','메카닉','엔젤릭버스터'], 'DEX', ['STR']);
+  reg(['아크메이지(불,독)','아크메이지(썬,콜)','비숍','플레임위자드','에반','루미너스','배틀메이지','일리움','라라','키네시스','레테'], 'INT', ['LUK']);
+  reg(['나이트로드','나이트워커','팬텀','칼리','호영'], 'LUK', ['DEX']);
+  reg(['섀도어','듀얼블레이더','듀얼블레이드','카데나'], 'LUK', ['DEX', 'STR']);
+  /* 미하일: 엘리멘트 패시브 공격력 10%. '모든 능력치 15%'는 AP로 직접 찍은 스탯에만 붙어 STR %가 아니라 기본 스탯에 들어간다.
+     skillIed: 주력기 자체 방어율 무시(하이퍼 스킬 20%, 5차 강화 40레벨 20%) */
+  Object.assign(CLASS['미하일'], { pAtk: 10, known: true, skillIed: [20, 20] });
+
+  /* 아이템 정보: [요구 레벨, 기본 올스탯, 기본 공·마, 주문서 횟수, 방어율 무시]. 2026-12-28 나무위키 아이템 툴팁과 대조 */
+  const ITEMS = {
+    '아쿠아틱 레터 눈장식': [100, 6, 1, 4], '블랙빈 마크': [135, 7, 1, 6], '파풀라투스 마크': [145, 8, 1, 6], '마력이 깃든 안대': [160, 15, 3, 4],
+    '응축된 힘의 결정석': [110, 5, 5, 6], '트와일라이트 마크': [140, 5, 5, 4], '루즈 컨트롤 머신 마크': [160, 10, 10, 6],
+    '데아 시두스 이어링': [130, 5, 2, 7], '지옥의 불꽃': [130, 7, 2, 6], '에스텔라 이어링': [160, 7, 2, 7], '커맨더 포스 이어링': [200, 7, 5, 7],
+    '실버블라썸 링': [110, 5, 2, 3], '고귀한 이피아의 반지': [120, 5, 2, 3], '여명의 가디언 엔젤 링': [160, 5, 2, 3], '가디언 엔젤 링': [160, 5, 2, 3], '거대한 공포': [200, 5, 4, 3],
+    '카오스 혼테일의 목걸이': [120, 10, 2, 3], '혼테일의 목걸이': [120, 7, 0, 3], '매커네이터 펜던트': [120, 10, 1, 3], '도미네이터 펜던트': [140, 20, 3, 6], '데이브레이크 펜던트': [140, 8, 2, 6], '고통의 근원': [160, 10, 3, 6],
+    '골든 클로버 벨트': [140, 15, 1, 4], '분노한 자쿰의 벨트': [150, 18, 1, 4], '몽환의 벨트': [200, 50, 6, 4], '로얄 블랙메탈 숄더': [120, 10, 6, 2],
+    '핑크빛 성배': [140, 5, 5, 0], '크리스탈 웬투스 뱃지': [130, 10, 5, 0], '창세의 뱃지': [200, 15, 10, 0],
+    '플라즈마 하트': [130, 10, 5, 10, 15], '컴플리트 언더컨트롤': [200, 25, 15, 10, 30], '마이스터링': [140, 5, 1, 3], '저주받은': [160, 10, 10, 0, 0, 10], '미트라의 분노': [200, 40, 5, 0],
+    '아스트라 소울실드': [200, 20, 7, 0], '메이플 트레져 소울실드': [110, 11, 0, 0], '블랙 소울실드': [100, 10, 0, 0], '이볼빙 정의의 소울실드': [100, 12, 2, 0], '정의의 소울실드': [100, 12, 0, 0]
+  };
+  const itemInfo = name => { const k = Object.keys(ITEMS).find(k => String(name || '').includes(k)); return k ? { name: k, lv: ITEMS[k][0], all: ITEMS[k][1], atk: ITEMS[k][2], slots: ITEMS[k][3], ied: ITEMS[k][4] || 0, extra: ITEMS[k][5] || 0 } : null; };
+  /* 프리미엄 악세서리 공격력 스크롤은 1작당 공격력 4(85%) 또는 5(15%) */
+  const SCROLL = 4;
+
+  const zero = () => ({ main: 0, sub: 0, mainPct: 0, subPct: 0, atk: 0, atkPct: 0, dmg: 0, boss: 0, cd: 0, ied: [] });
+  const add = (a, b, k = 1) => {
+    const o = zero();
+    for (const f of ['main','sub','mainPct','subPct','atk','atkPct','dmg','boss','cd']) o[f] = a[f] + k * b[f];
+    o.ied = a.ied.concat(b.ied.map(x => k > 0 ? x : -x));
+    return o;
+  };
+
+  /* "STR +12%", "STR : +45 (30+15)", "보스 몬스터 공격 시 데미지 +30%" 같은 한 줄을 읽는다 */
+  const ALIAS = [['STR', /STR|힘/i], ['DEX', /DEX|민첩/i], ['INT', /INT|지력/i], ['LUK', /LUK|운(?=\s*[:：+]|$)/i]];
+  function readLine(raw, cls, level = 280) {
+    const d = zero();
+    let s = String(raw || '').replace(/\([^)]*\)/g, ' ').replace(/[：]/g, ':').trim();
+    if (!s || /REQ|요구|착용|제한|잔여|횟수|방어력|최대\s*[HM]P|이동\s*속도|점프력|재사용|크리티컬\s*확률|드롭률|메소\s*획득/i.test(s)) return d;
+    const per = s.match(/(\d+)\s*레벨\s*당\s*(.+)/);
+    if (per) {
+      const m = per[2].match(/([+-]?\d+(?:\.\d+)?)/); if (!m) return d;
+      const v = Math.floor(Math.min(level, 300) / +per[1]) * parseFloat(m[1]);
+      for (const [k, re] of ALIAS) if (re.test(per[2])) { if (k === cls.main) d.main += v; else if (cls.sub.includes(k)) d.sub += v; }
+      if (new RegExp(cls.atk).test(per[2])) d.atk += v;
+      return d;
+    }
+    const m = s.match(/([+-]?\s*\d[\d,]*(?:\.\d+)?)\s*(%?)/); if (!m) return d;
+    const v = num(m[1].replace(/\s/g, '')), pct = m[2] === '%';
+    if (/보스.*(데미지|공격)/.test(s)) d.boss += v;
+    else if (/방어율\s*무시|방무/.test(s)) d.ied.push(v);
+    else if (/크리티컬\s*데미지|크뎀/.test(s)) d.cd += v;
+    else if (/일반\s*몬스터/.test(s)) return d;
+    else if (/데미지/.test(s)) d.dmg += v;
+    else if (/올\s*스탯/.test(s)) { if (pct) { d.mainPct += v; d.subPct += v; } else { d.main += v; d.sub += v * cls.sub.length; } }
+    else if (new RegExp(cls.atk).test(s) || /공격력\s*[\/·]\s*마력|공\/마/.test(s)) { if (pct) d.atkPct += v; else d.atk += v; }
+    else for (const [k, re] of ALIAS) if (re.test(s)) {
+      if (k === cls.main) pct ? d.mainPct += v : d.main += v;
+      else if (cls.sub.includes(k)) pct ? d.subPct += v : d.sub += v;
+    }
+    return d;
+  }
+  const readLines = (arr, cls, level) => arr.reduce((a, l) => add(a, readLine(l, cls, level)), zero());
+
+  const KEY = { STR: 'str', DEX: 'dex', INT: 'int', LUK: 'luk' };
+  function itemPots(it) {
+    const off = f => String(f) === 'true';
+    return {
+      pot: off(it.potential_option_flag) ? [] : [it.potential_option_1, it.potential_option_2, it.potential_option_3].filter(Boolean),
+      adi: off(it.additional_potential_option_flag) ? [] : [it.additional_potential_option_1, it.additional_potential_option_2, it.additional_potential_option_3].filter(Boolean),
+      soul: [it.soul_option, it.soul_potential_option_1, it.soul_potential_option_2, it.soul_potential_option_3].filter(Boolean)
+    };
+  }
+  function itemDelta(it, cls, level) {
+    const d = zero(), t = it.item_total_option || {};
+    d.main += num(t[KEY[cls.main]]); cls.sub.forEach(s => d.sub += num(t[KEY[s]]));
+    d.atk += num(cls.atk === '마력' ? t.magic_power : t.attack_power);
+    d.boss += num(t.boss_damage); d.dmg += num(t.damage);
+    if (num(t.ignore_monster_armor)) d.ied.push(num(t.ignore_monster_armor));
+    d.mainPct += num(t.all_stat); d.subPct += num(t.all_stat);
+    const p = itemPots(it);
+    let out = add(add(add(d, readLines(p.pot, cls, level)), readLines(p.adi, cls, level)), readLines(p.soul, cls, level));
+    return out;
+  }
+
+  /* 장신구 세트: 이름으로 소속을 판정하고, 착용 개수에 따른 누적 효과를 더한다 */
+  const SETS = {
+    '보스 장신구': {
+      names: ['응축된 힘의 결정석','아쿠아틱 레터 눈장식','블랙빈 마크','파풀라투스 마크','데아 시두스 이어링','지옥의 불꽃','실버블라썸 링','고귀한 이피아의 반지','가디언 엔젤 링','혼테일의 목걸이','매커네이터 펜던트','도미네이터 펜던트','골든 클로버 벨트','분노한 자쿰의 벨트','로얄 블랙메탈 숄더','핑크빛 성배','영생의 돌','크리스탈 웬투스 뱃지'],
+      eff: { 3: { all: 10, atk: 5 }, 5: { all: 10, atk: 5 }, 7: { all: 10, atk: 10, ied: 10 }, 9: { all: 15, atk: 10, boss: 10 } }
+    },
+    '여명의 보스': {
+      names: ['트와일라이트 마크','에스텔라 이어링','여명의 가디언 엔젤 링','데이브레이크 펜던트'],
+      eff: { 2: { all: 10, atk: 10, boss: 10 }, 3: { all: 10, atk: 10 }, 4: { all: 10, atk: 10, ied: 10 } }
+    },
+    '칠흑의 보스': {
+      names: ['루즈 컨트롤 머신 마크','마력이 깃든 안대','블랙 하트','컴플리트 언더컨트롤','몽환의 벨트','고통의 근원','창세의 뱃지','커맨더 포스 이어링','거대한 공포','마도서','미트라의 분노'],
+      eff: { 2: { all: 10, atk: 10, boss: 10 }, 3: { all: 10, atk: 10, ied: 10 }, 4: { all: 15, atk: 15, cd: 5 }, 5: { all: 15, atk: 15, boss: 10 }, 6: { all: 15, atk: 15, ied: 10 }, 7: { all: 15, atk: 15, cd: 5 }, 8: { all: 15, atk: 15, boss: 10 }, 9: { all: 15, atk: 15, cd: 5 }, 10: { all: 20, atk: 20, boss: 10 } }
+    }
+  };
+  function setOf(name) {
+    name = String(name || '');
+    if (SETS['여명의 보스'].names.some(n => name.includes(n))) return '여명의 보스';
+    if (SETS['칠흑의 보스'].names.some(n => name.includes(n))) return '칠흑의 보스';
+    if (SETS['보스 장신구'].names.some(n => name.includes(n))) return '보스 장신구';
+    return null;
+  }
+  function setCounts(names) { const c = {}; for (const n of names) { const s = setOf(n); if (s) c[s] = (c[s] || 0) + 1; } return c; }
+  function setDelta(counts, cls) {
+    let d = zero();
+    for (const [s, c] of Object.entries(counts)) for (const [need, e] of Object.entries(SETS[s].eff)) if (c >= +need) {
+      const x = zero(); x.main = e.all || 0; x.sub = (e.all || 0) * cls.sub.length; x.atk = e.atk || 0; x.boss = e.boss || 0; x.cd = e.cd || 0; if (e.ied) x.ied.push(e.ied);
+      d = add(d, x);
+    }
+    return d;
+  }
+
+  const hexaMain = [0, 100, 200, 300, 400, 600, 800, 1000, 1300, 1600, 2000];
+
+  /* API 응답 묶음 → 계산용 상태 */
+  function buildState(raw, fix = {}) {
+    const clsName = raw.basic.character_class, cls = CLASS[clsName];
+    if (!cls) throw new Error(`${clsName}은(는) 스탯 구조가 달라 아직 계산할 수 없습니다.`);
+    const level = num(raw.basic.character_level);
+    const st = {}; (raw.stat.final_stat || []).forEach(x => st[x.stat_name] = num(x.stat_value));
+    const items = (raw.item.item_equipment || []).map(it => ({ ...it, slot: it.item_equipment_slot || it.equipment_slot, delta: itemDelta(it, cls, level) }));
+
+    let eq = items.reduce((a, i) => add(a, i.delta), zero());
+    let mainPct = eq.mainPct + cls.pMain, atkPct = eq.atkPct + cls.pAtk, subPct = eq.subPct;
+    const parts = [['장비 잠재·추옵', eq.mainPct, eq.atkPct], ['직업 패시브', cls.pMain, cls.pAtk]];
+
+    let oM = 0, oA = 0;
+    for (const o of (raw.other?.other_stat || [])) for (const s of (o.stat_info || [])) {
+      const line = `${s.stat_name} ${s.stat_value}${/%/.test(s.stat_name) && !/%/.test(s.stat_value) ? '%' : ''}`;
+      const d = readLine(line, cls, level); oM += d.mainPct; oA += d.atkPct;
+    }
+    if (oM || oA) { mainPct += oM; atkPct += oA; parts.push(['챌린저스 아티팩트 등', oM, oA]); }
+    let sM = 0, sA = 0;
+    for (const s of (raw.set?.set_effect || [])) for (const e of (s.set_effect_info || [])) {
+      const d = readLines(String(e.set_option || '').split(/,|\n/), cls, level); sM += d.mainPct; sA += d.atkPct; subPct += d.subPct;
+    }
+    if (sM || sA) { mainPct += sM; atkPct += sA; parts.push(['세트 효과', sM, sA]); }
+
+    let mainFlat = 0, subFlat = 0; const flats = [];
+    const sym = (raw.symbol?.symbol || []).reduce((a, s) => a + num(s['symbol_' + KEY[cls.main]]), 0);
+    if (sym) { mainFlat += sym; flats.push(['심볼', sym]); }
+    const pn = raw.hyper?.use_preset_no || '1';
+    for (const h of (raw.hyper?.['hyper_stat_preset_' + pn] || [])) {
+      const v = num((String(h.stat_increase || '').match(/(\d[\d,]*)/) || [])[1]);
+      if (h.stat_type === cls.main && v) { mainFlat += v; flats.push(['하이퍼스탯', v]); }
+      if (cls.sub.includes(h.stat_type) && v) subFlat += v;
+    }
+    let hx = 0;
+    for (const k of ['character_hexa_stat_core', 'character_hexa_stat_core_2', 'character_hexa_stat_core_3', 'character_hexa_stat_core_4'])
+      for (const c of (raw.hexaStat?.[k] || [])) {
+        if (/주력/.test(c.main_stat_name || '')) hx += hexaMain[num(c.main_stat_level)] || 0;
+        if (/주력/.test(c.sub_stat_name_1 || '')) hx += 100 * num(c.sub_stat_level_1);
+        if (/주력/.test(c.sub_stat_name_2 || '')) hx += 100 * num(c.sub_stat_level_2);
+      }
+    if (hx) { mainFlat += hx; flats.push(['HEXA 스탯', hx]); }
+
+    if (fix.mainPct != null) mainPct = fix.mainPct;
+    if (fix.mainFlat != null) mainFlat = fix.mainFlat;
+    if (fix.atkPct != null) atkPct = fix.atkPct;
+    const subTot = cls.sub.reduce((a, s) => a + (st[s] || 0), 0);
+    const S = {
+      cls, clsName, level,
+      mainFlat, mainPct, mainBase: ((st[cls.main] || 0) - mainFlat) / (1 + mainPct / 100),
+      subFlat, subPct, subBase: (subTot - subFlat) / (1 + subPct / 100),
+      atkPct, atkBase: (st[cls.atk] || 0) / (1 + atkPct / 100),
+      dmg: st['데미지'] || 0, boss: st['보스 몬스터 데미지'] || 0, cd: st['크리티컬 데미지'] || 0, ied: st['방어율 무시'] || 0
+    };
+    return { S, items, st, parts, flats, cp: st['전투력'] || 0, crit: st['크리티컬 확률'] || 0 };
+  }
+
+  function applyDelta(S, d) {
+    const o = { ...S };
+    o.mainBase += d.main; o.subBase += d.sub; o.mainPct += d.mainPct; o.subPct += d.subPct;
+    o.atkBase += d.atk; o.atkPct += d.atkPct; o.dmg += d.dmg; o.boss += d.boss; o.cd += d.cd;
+    let r = 1 - S.ied / 100;
+    for (const x of d.ied) r = x >= 0 ? r * (1 - x / 100) : r / (1 - (-x) / 100);
+    o.ied = Math.max(0, Math.min(100, (1 - r) * 100));
+    return o;
+  }
+  function power(S, def = 380) {
+    const main = S.mainBase * (1 + S.mainPct / 100) + S.mainFlat, sub = S.subBase * (1 + S.subPct / 100) + S.subFlat;
+    const atk = S.atkBase * (1 + S.atkPct / 100);
+    const cp = (4 * main + sub) / 100 * atk * (1 + (S.dmg + S.boss) / 100) * (1.35 + S.cd / 100);
+    const pierce = (S.cls?.skillIed || []).reduce((a, x) => a * (1 - x / 100), 1 - S.ied / 100);
+    return { cp, boss: cp * Math.max(0, 1 - def / 100 * pierce), main, sub, atk };
+  }
+
+  /* 반지·펜던트는 여러 칸 중 고를 수 있다. 특수 스킬 반지는 스탯으로 비교할 수 없어 제외 */
+  const slotsFor = (slot, items) => {
+    if (slot === '반지') return items.filter(i => /^반지/.test(i.slot) && !num(i.special_ring_level)).map(i => i.slot);
+    if (slot === '펜던트') return items.filter(i => /^펜던트/.test(i.slot)).map(i => i.slot);
+    return [slot];
+  };
+
+  /* placed: {slot: 후보} 를 적용했을 때의 결과 */
+  function evaluate(B, placed, def) {
+    const { S, items } = B; let d = zero(); const names = [], notes = [];
+    const bySlot = {}; items.forEach(i => bySlot[i.slot] = i);
+    for (const i of items) if (!placed[i.slot]) names.push(i.item_name);
+    for (const [slot, c] of Object.entries(placed)) {
+      if (names.includes(c.name) && setOf(c.name)) return null; // 고유 장착 중복
+      names.push(c.name);
+      if (bySlot[slot]) d = add(d, bySlot[slot].delta, -1);
+      d = add(d, c.delta);
+      if (bySlot[slot] && /^도전자의/.test(bySlot[slot].item_name)) notes.push('도전자 장비를 빼면 도전자 세트 효과도 줄어듭니다(계산에 없음)');
+    }
+    const c0 = setCounts(items.map(i => i.item_name)), c1 = setCounts(names);
+    d = add(add(d, setDelta(c0, S.cls), -1), setDelta(c1, S.cls));
+    const sets = Object.keys(SETS).filter(s => (c0[s] || 0) !== (c1[s] || 0)).map(s => `${s} ${c0[s] || 0}→${c1[s] || 0}`);
+    const a = power(S, def), b = power(applyDelta(S, d), def);
+    return { cpGain: b.cp / a.cp - 1, bossGain: a.boss > 0 ? b.boss / a.boss - 1 : b.cp / a.cp - 1, sets, notes };
+  }
+  function bestPlace(B, c, def) {
+    let best = null;
+    for (const s of slotsFor(c.slot, B.items)) { const r = evaluate(B, { [s]: c }, def); if (r && (!best || r.bossGain > best.bossGain)) best = { ...r, slot: s }; }
+    return best;
+  }
+
+  const cost = c => c.price * (c.otherWorld ? 1.1 : 1);
+  function bestCombo(B, cands, budget, def, beam = 1500) {
+    let states = [{ placed: {}, price: 0, gain: 0 }];
+    for (const c of cands.filter(c => cost(c) > 0)) {
+      const next = states.slice();
+      for (const st of states) {
+        const price = st.price + cost(c); if (price > budget + 1e-9) continue;
+        for (const s of slotsFor(c.slot, B.items)) {
+          if (st.placed[s]) continue;
+          const placed = { ...st.placed, [s]: c }, r = evaluate(B, placed, def);
+          if (r) next.push({ placed, price, gain: r.bossGain, r });
+        }
+      }
+      next.sort((a, b) => b.gain - a.gain || a.price - b.price);
+      const cheap = next.slice().sort((a, b) => a.price - b.price).slice(0, beam / 3);
+      states = [...new Set(next.slice(0, beam).concat(cheap))];
+    }
+    states.sort((a, b) => b.gain - a.gain || a.price - b.price);
+    const top = states[0], thrifty = states.filter(s => s.gain >= top.gain * .95 && s.price <= top.price * .85).sort((a, b) => a.price - b.price)[0];
+    return { ...top, thrifty };
+  }
+
+  /* 스타포스 상승량(놀장 아님, 방어구·장신구, 22성까지) */
+  const BAND = l => l >= 250 ? 250 : l >= 200 ? 200 : l >= 160 ? 160 : l >= 150 ? 150 : l >= 140 ? 140 : 130;
+  const SF = { 130: [7, [7, 8, 9, 10, 11, 12, 13]], 140: [9, [8, 9, 10, 11, 12, 13, 15]], 150: [11, [9, 10, 11, 12, 13, 14, 16]], 160: [13, [10, 11, 12, 13, 14, 15, 17]], 200: [15, [12, 13, 14, 15, 16, 17, 19]], 250: [17, [14, 15, 16, 17, 18, 19, 21]] };
+  /* 아이템 레벨별 스타포스 한도: 100제(아쿠아틱 등)는 8성, 110제는 10성, 120제는 15성, 130제는 20성 */
+  const maxStar = l => l < 95 ? 5 : l < 108 ? 8 : l < 118 ? 10 : l < 128 ? 15 : l < 138 ? 20 : 30;
+  function starGain(lv, from, to) {
+    const [s, a] = SF[BAND(lv)], d = zero();
+    for (let i = from + 1; i <= Math.min(to, 22); i++) { const v = i <= 5 ? 2 : i <= 15 ? 3 : s; d.main += v; d.sub += v; if (i >= 16) d.atk += a[i - 16]; }
+    return d;
+  }
+
+  /* 부위별 목표. 1차는 초반에 맞출 수 있는 선, gm은 챌섭 그랜드마스터 기준 */
+  const FIND = { '얼굴장식': ['트와일라이트 마크', 140], '눈장식': ['파풀라투스 마크', 145, '블랙빈 마크'], '귀고리': ['에스텔라 이어링', 160], '벨트': ['골든 클로버 벨트', 140, '분노한 자쿰의 벨트'], '펜던트': ['도미네이터 펜던트', 140], '펜던트2': ['데이브레이크 펜던트', 140], 반지: ['여명의 가디언 엔젤 링', 160] };
+  const STAGE = {
+    first: { name: '1차 목표', star: 17, pot: 15, adi: 10, adiText: '1줄', pocket: 90, heart: [8, 15, '페어리 하트 8성'],
+      무기: null, 보조무기: [{ atkPct: 9 }, { atkPct: 6 }, '블랙 보조 · 공 9% · 에디 공 6%', null, '카르마 유니크 잠재 주문서와 에디 에픽 주문서'], 엠블렘: [{ atkPct: 9 }, { atkPct: 6 }, '유니크 공 9% · 에디 공 6%'], ring: [15, 10, '{주} 15% · 에디 공 1줄'] },
+    /* 100억: 상한가(cap, 억)는 2026-12-19~26 실거래 중앙값과 시즌 개막 뒤 상승분을 보고 잡은 값. 보조무기는 미하일 유효 2줄·에디 공 6~9% 거래(9월 18일~11월 15일 18~29억, 개막 뒤 60~70억)를 보고 30으로 잡음. wait은 저번 시즌 하락 시점을 옮긴 추정. cap이 없는 부위는 1차 목표로 본다 */
+    b100: { name: '100억 목표', star: 18, pot: 15, adi: 21, adiText: '2줄', pocket: 90, heart: [8, 15, '페어리 하트 8성'], wait: { 보조무기: '1월 중순부터', 얼굴장식: '2월 초부터' }, cap: { 보조무기: 30, 얼굴장식: 12, 귀고리: 17, 펜던트2: 18, 눈장식: 13, 벨트: 13 },
+      무기: null, 보조무기: [{ boss: 60 }, { atkPct: 6 }, '보공 합산 60% · 에디 공 6%', '보스 데미지 합산 60% 이상(또는 보스 데미지 30% + 공격력 9% 이상) / 에디 공격력 6% 이상'], 엠블렘: [{ atkPct: 9 }, { atkPct: 6 }, '유니크 공 9% · 에디 공 6%'], ring: [15, 10, '{주} 15% · 에디 공 1줄'] },
+    gm: { name: '그랜드마스터 목표', star: 18, pot: 15, adi: 21, adiText: '2줄', pocket: 120, heart: [18, 21, '플라즈마 하트 18성'],
+      무기: [{ boss: 40, atkPct: 21 }, { atkPct: 12 }, '제네시스 · 유효 3줄 · 에디 공 12%'], 보조무기: [{ boss: 40, atkPct: 21 }, { atkPct: 15 }, '블랙 보조 · 유효 3줄 · 에디 공 15%', null, '무기를 끝낸 뒤 남는 큐브'], 엠블렘: [{ atkPct: 21 }, { atkPct: 6 }, '유효 2줄(공 21%) · 에디 공 6%'], ring: [21, 21, '레전드리 {주} 21% · 에디 공 2줄'] }
+  };
+  const HOW = { 무기: '해방 후 티어 보상 스크롤과 큐브', 보조무기: '큐브', 엠블렘: '큐브', '기계 심장': '티어 보상과 이벤트 상점' };
+  const ro = s => { const j = (s.charCodeAt(s.length - 1) - 0xAC00) % 28; return j === 0 || j === 8 ? '로' : '으로'; };
+  function targetOf(it, g0) {
+    const g = g0.cap && !g0.cap[it.slot] ? STAGE.first : g0;
+    const ring = /^반지/.test(it.slot);
+    if (ring && !setOf(it.item_name)) return { pot: { mainPct: g.ring[0] }, adi: { atk: g.ring[1] }, label: g.ring[2], how: '이벤트 링 전용 큐브' };
+    const f = FIND[ring ? '반지' : it.slot];
+    if (f) return { star: g.star, pot: { mainPct: g.pot }, adi: { atk: g.adi }, label: `${g.star}성 · {주} ${g.pot}% · 에디 공 ${g.adiText}`, how: '옥션 또는 직접 강화', find: f[0], lv: f[1], alt: f[2] };
+    if (it.slot === '기계 심장') return { star: g.heart[0], pot: { mainPct: g.heart[1] }, adi: { atk: g.adi }, label: `${g.heart[2]} · {주} ${g.heart[1]}%`, how: HOW[it.slot] };
+    const w = g[it.slot]; return w ? { pot: w[0], adi: w[1], label: w[2], how: w[3] ? '옥션' : w[4] || HOW[it.slot], want: w[3], ...(w[3] ? (/소울실드/.test(it.item_name) ? { find: '정의의 소울실드', alt: '이볼빙 정의의 소울실드', lv: 100, buy: true } : { find: it.item_name }) : {}) } : null;
+  }
+  const toD = o => Object.assign(zero(), o || {});
+
+  function diagnose(B, def, stage = 'gm') {
+    const { S, items } = B, g = STAGE[stage], a = power(S, def), rows = [], c0 = setDelta(setCounts(items.map(i => i.item_name)), S.cls);
+    const gainOf = d => power(applyDelta(S, d), def).boss / a.boss - 1;
+    /* 비어 있는 장신구 칸도 살 곳으로 본다 */
+    const empty = ['얼굴장식', '눈장식', '귀고리', '벨트', '펜던트', '펜던트2'].filter(s => !items.some(i => i.slot === s)).map(slot => ({ slot, item_name: '빈 칸', delta: zero(), empty: true }));
+    for (const it of items.concat(empty)) {
+      const star = num(it.starforce), p = itemPots(it), info = itemInfo(it.item_name), lv = num(it.item_base_option?.base_equipment_level) || info?.lv || 150, lim = maxStar(lv);
+      const base = { slot: it.slot, name: it.item_name, star, gain: 0, state: '유지' };
+      if (/^도전자의/.test(it.item_name)) { rows.push({ ...base, state: '이벤트', how: '아이템 버닝 PLUS', label: it.slot === '무기' ? '제네시스 해방 전까지 사용' : '단계 미션으로 22성까지 성장' }); continue; }
+      if (num(it.special_ring_level)) { rows.push({ ...base, label: `${it.special_ring_level}레벨 특수 스킬 반지(스탯으로 비교하지 않음)`, how: '-' }); continue; }
+      if (it.slot === '포켓 아이템') {
+        const gr = addGrade(it, S.cls), left = g.pocket - gr;
+        if (left > 0) { const d = zero(); d.main = left; rows.push({ ...base, state: '보강', todo: [`추옵 ${Math.round(gr)}→${g.pocket}급`], label: `추옵 ${g.pocket}급`, how: '환생의 불꽃 또는 옥션', find: '핑크빛 성배', want: `추옵 ${g.pocket}급 이상`, gain: gainOf(d), cand: { name: it.item_name, slot: it.slot, star, delta: add(it.delta, d) } }); }
+        else rows.push({ ...base, label: `추옵 ${g.pocket}급`, how: '-' });
+        continue;
+      }
+      const T = targetOf(it, g);
+      if (!T) { rows.push({ ...base, label: '-', how: '-' }); continue; }
+      const swapLines = (d0, cur, tgt, tag, todo) => {
+        const c = readLines(cur, S.cls, S.level), t = toD(tgt), w = applyDelta(S, add(zero(), c, -1));
+        if (power(applyDelta(w, t), def).boss > a.boss * 1.0005) { todo.push(tag); return add(add(d0, c, -1), t); } return d0;
+      };
+      const same = T.find && (it.item_name.includes(T.find) || (T.alt && it.item_name.includes(T.alt)));
+      /* 지금 아이템을 강화하는 경우. 아이템 레벨이 허용하는 성까지만 */
+      const todo = []; let d = zero(), how = T.how;
+      const goal = Math.min(T.star || 0, lim);
+      if (star < goal) { d = add(d, starGain(lv, star, goal)); todo.push(`${star}→${goal}성`); }
+      if (it.slot === '기계 심장' && T.star > lim) {
+        const P = itemInfo('플라즈마 하트'); d = add(starGain(P.lv, star, T.star), zero()); d.ied.push(P.ied); todo.length = 0; todo.push('플라즈마 하트로 업그레이드'); how = '다이아몬드 티어 보상 모듈'; }
+      d = swapLines(d, p.pot, T.pot, '잠재', todo); d = swapLines(d, p.adi, T.adi, '에디', todo);
+      if (T.buy && same && todo.length) todo.splice(0, todo.length, '옵션 좋은 매물로 교체');
+      let best = { gain: todo.length && !(T.buy && !same) && !it.empty ? gainOf(d) : 0, todo: T.buy && !same || it.empty ? [] : todo, find: T.find && it.item_name.includes(T.find) ? T.find : it.item_name, own: d };
+      /* 추천 아이템으로 바꾸는 경우: 기본 수치, 스타포스, 주문서 작, 세트 효과를 실제 값으로 다시 계산하고 추옵은 지금 것을 유지 */
+      const own = items.some(x => x !== it && x.item_name.includes(T.find || '\u0000')), N = T.find && itemInfo(T.find);
+      if (N && !same && !own) {
+        const td = [], o = it.item_total_option || {}, ad = it.item_add_option || {}, keyA = S.cls.atk === '마력' ? 'magic_power' : 'attack_power';
+        let x = starGain(N.lv, 0, T.star || 0); x.main += N.all + N.extra; x.sub += N.all * S.cls.sub.length; x.atk += N.atk + N.slots * SCROLL; if (N.ied) x.ied.push(N.ied);
+        x.main -= num(o[KEY[S.cls.main]]) - num(ad[KEY[S.cls.main]]); S.cls.sub.forEach(s => x.sub -= num(o[KEY[s]]) - num(ad[KEY[s]])); x.atk -= num(o[keyA]) - num(ad[keyA]);
+        if (num(o.ignore_monster_armor)) x.ied.push(-num(o.ignore_monster_armor));
+        x = swapLines(x, p.pot, T.pot, '잠재', td); x = swapLines(x, p.adi, T.adi, '에디', td);
+        const gx = gainOf(add(add(x, c0, -1), setDelta(setCounts(items.filter(i => i !== it).map(i => i.item_name).concat(T.find)), S.cls)));
+        if (gx > best.gain + .002) best = { gain: gx, todo: [it.empty ? `${T.find} 착용` : `${T.find}${ro(T.find)} 교체`], find: T.find, own: x, swap: true };
+      }
+      const wantStar = best.swap ? T.star : goal;
+      rows.push({ ...base, state: best.todo.length ? '보강' : '유지', gain: Math.max(0, best.gain), todo: best.todo, how,
+        find: T.find ? best.find + (T.alt && best.swap ? ` 또는 ${T.alt}` : '') : null,
+        want: T.want ? T.want.replace(/공격력/g, S.cls.atk) : T.find ? `${wantStar}성 이상 / ${S.cls.main} 잠재 합산 ${T.pot.mainPct}% 이상 / 에디 ${S.cls.atk} ${T.adi.atk > 10 ? '2줄' : '1줄'}` : null,
+        cap: g.cap ? g.cap[it.slot] || 0 : 0, wait: g.wait ? g.wait[it.slot] || '' : '',
+        label: (best.swap || lim >= (T.star || 0) || !T.find ? T.label : T.label.replace(/^\d+성/, `${lim}성(한도)`)).replace('{주}', S.cls.main),
+        cand: T.find && best.todo.length ? { name: best.find, slot: it.slot, star: best.swap ? T.star || 0 : Math.max(goal, star), delta: add(it.delta, best.own) } : null });
+    }
+    return rows.sort((x, y) => y.gain - x.gain);
+  }
+  /* 대체 아이템 후보. [이름, 등급, 스타포스, 옵션, 참고가(억), 비고]
+     u/l/x: 18성 유니크 15% · 18성 레전 21% · 21성 레전 27%(모두 에디 에픽 공 2줄).
+     참고가: 트왈마·블랙빈·파풀·에스텔라·골클·도미는 12-24~26 실거래 중앙값(시즌 전은 12-3~9), 데이브레이크·반지·칠흑은 게임지식 12-19 실거래 중앙값, 노작·미트라는 핑크빈지지 12-26, 보조는 아이템프라이스 12-17~25 미하일 거래. null은 시세 없음 */
+  const SPEC = { u: { pot: { mainPct: 15 }, adi: { atk: 21 }, text: '{주} 15% · 에디 공 2줄' }, l: { pot: { mainPct: 21 }, adi: { atk: 21 }, text: '레전 {주} 21% · 에디 공 2줄' }, x: { pot: { mainPct: 27 }, adi: { atk: 21 }, text: '레전 {주} 27% · 에디 공 2줄' },
+    mitra: { pot: { atkPct: 21 }, adi: { atkPct: 6 }, text: '공 21% · 에디 공 6%' }, sub6: { pot: { boss: 60 }, adi: { atkPct: 6 }, text: '보공 60% · 에디 공 6%' }, sub12: { pot: { boss: 60 }, adi: { atkPct: 12 }, text: '보공 60% · 에디 공 12%' },
+    same: { text: '지금 잠재와 같다고 가정' }, none: { text: '잠재 없는 부위' }, bare: { text: '추옵 없는 노작', noAdd: true } };
+  const UP = {
+    얼굴장식: [['트와일라이트 마크', '상위', 18, 'u', 15, '시즌 전에는 7.7억'], ['루즈 컨트롤 머신 마크', '최상위', 18, 'l', 68]],
+    눈장식: [['블랙빈 마크', '상위', 18, 'u', 19.8, '시즌 전에는 10억'], ['파풀라투스 마크', '상위', 18, 'u', 25, '시즌 전에는 13억'], ['마력이 깃든 안대', '최상위', 18, 'l', 90]],
+    귀고리: [['에스텔라 이어링', '상위', 18, 'u', 20, '시즌 전에는 12.2억'], ['커맨더 포스 이어링', '최상위', 18, 'l', 90]],
+    벨트: [['골든 클로버 벨트', '상위', 18, 'u', 16.5, '시즌 전에는 10억'], ['분노한 자쿰의 벨트', '상위', 18, 'u', null], ['몽환의 벨트', '최상위', 18, 'l', 132]],
+    펜던트: [['데이브레이크 펜던트', '상위', 18, 'u', 13.6], ['도미네이터 펜던트', '상위', 18, 'u', 28.9], ['데이브레이크 펜던트', '최상위', 21, 'x', 80], ['고통의 근원', '최상위', 18, 'l', 122]],
+    반지: [['여명의 가디언 엔젤 링', '상위', 18, 'u', 13.5, '가디언 엔젤 링이 있으면 1,000만 메소 주문서로 변환 가능'], ['마이스터링', '최상위', 21, 'x', 79], ['여명의 가디언 엔젤 링', '최상위', 21, 'x', 91], ['거대한 공포', '최상위', 18, 'l', 130]],
+    '기계 심장': [['플라즈마 하트', '상위', 18, 'same', null, '교환 불가. 다이아몬드 티어 보상 모듈로 업그레이드'], ['컴플리트 언더컨트롤', '최상위', 18, 'same', null, '노작만 149.5억, 강화비 별도']],
+    엠블렘: [['미트라의 분노', '최상위', 0, 'mitra', 60, '잠재 없는 노작(29.5억)을 사서 보상 스크롤로 띄우는 길도 있음'], ['미트라의 분노', '최상위', 0, 'same', null, '잠재 없는 노작 29.5억, 큐브비 별도']],
+    '포켓 아이템': [['저주받은 마도서', '최상위', 0, 'bare', 47.3, '추옵을 새로 붙여야 제 성능']],
+    뱃지: [['창세의 뱃지', '최상위', 0, 'none', 164.3]]
+  };
+  const UPSUB = [['정의의 소울실드', '동급', 0, 'sub6', 65, '개막 뒤 2건 기준. 시즌 전에는 23억 안팎'], ['정의의 소울실드', '동급', 0, 'sub12', 95, '개막 뒤 6건 기준. 시즌 전에는 38억 안팎'], ['아스트라 소울실드', '상위', 15, 'same', null, '제네시스 해방 뒤 퀘스트로 획득(1차 성장). 지금 보조의 잠재를 10억에 전승']];
+
+  /* it 자리에 name을 star성, 해당 옵션으로 꼈을 때의 절대 수치 */
+  function fitted(B, it, name, star, sp) {
+    const { S } = B, N = itemInfo(name), o = it.item_total_option || {}, ad = it.item_add_option || {}, ka = S.cls.atk === '마력' ? 'magic_power' : 'attack_power', p = itemPots(it), keep = !sp.noAdd;
+    let x = starGain(N.lv, 0, Math.min(star, maxStar(N.lv)));
+    const all = /^아스트라/.test(name) ? 10 : N.all;
+    x.main += all + N.extra + (keep ? num(ad[KEY[S.cls.main]]) : 0); S.cls.sub.forEach(s => { x.sub += all + (keep ? num(ad[KEY[s]]) : 0); });
+    x.atk += N.atk + N.slots * SCROLL + (keep ? num(ad[ka]) : 0);
+    if (keep) { x.mainPct += num(o.all_stat); x.subPct += num(o.all_stat); } if (N.ied) x.ied.push(N.ied);
+    const L = sp.pot ? add(toD(sp.pot), toD(sp.adi)) : /same/.test(sp.text) || sp === SPEC.same ? add(readLines(p.pot, S.cls, S.level), readLines(p.adi, S.cls, S.level)) : zero();
+    return add(x, L);
+  }
+  function alternatives(B, def) {
+    const { S, items } = B, out = [], T = { ...UP }; if (items.some(i => /소울실드/.test(i.item_name))) T['보조무기'] = UPSUB;
+    for (const [slot, list] of Object.entries(T)) {
+      const seats = items.filter(i => i.slot === slot || (slot === '반지' && /^반지/.test(i.slot) && !num(i.special_ring_level)) || (slot === '펜던트' && /^펜던트/.test(i.slot)));
+      for (const [name, tier, star, sk, price, note] of list) {
+        const has = seats.find(i => i.item_name.includes(name)), use = has ? [has] : seats, sp = SPEC[sk]; let best = null;
+        for (const it of use) {
+          const c = { name, slot: it.slot, star, price: price || 0, delta: fitted(B, it, name, star, sp) }, r = evaluate(B, { [it.slot]: c }, def);
+          if (r && (!best || r.bossGain > best.r.bossGain)) best = { r, c, from: it };
+        }
+        if (best) out.push({ slot, seat: best.from.slot, from: best.from.item_name, fromStar: num(best.from.starforce), name, tier, star, spec: sp.text.replace('{주}', S.cls.main), price, note: note || '', gain: best.r.bossGain, cp: best.r.cpGain, sets: best.r.sets, cand: best.c });
+      }
+    }
+    return out;
+  }
+
+  /* 추옵 급수: 주스탯 + 올스탯 1%당 10 + 공/마 1당 3 */
+  function addGrade(it, cls) { const o = it.item_add_option || {}; return num(o[KEY[cls.main]]) + num(o.all_stat) * 10 + num(cls.atk === '마력' ? o.magic_power : o.attack_power) * 3; }
+
+  function unitValues(B, def) {
+    const { S } = B, a = power(S, def).boss, g = d => power(applyDelta(S, toD(d)), def).boss / a - 1, m = S.cls.main;
+    return [[`${m} 10%`, g({ mainPct: 10 })], [`${S.cls.atk} 10%`, g({ atkPct: 10 })], [`${m} 100`, g({ main: 100 })], [`${S.cls.atk} 10`, g({ atk: 10 })], ['보스 데미지 10%', g({ boss: 10 })], ['크리티컬 데미지 8%', g({ cd: 8 })], ['방어율 무시 15%', g({ ied: [15] })]];
+  }
+
+  /* 매물 글 붙여넣기 해석 */
+  const NAME_SLOT = [
+    ['얼굴장식', ['응축된 힘의 결정석', '트와일라이트 마크', '루즈 컨트롤 머신 마크']], ['눈장식', ['아쿠아틱 레터 눈장식', '블랙빈 마크', '파풀라투스 마크', '마력이 깃든 안대']],
+    ['귀고리', ['데아 시두스 이어링', '지옥의 불꽃', '오션 글로우 이어링', '에스텔라 이어링', '커맨더 포스 이어링']],
+    ['반지', ['실버블라썸 링', '고귀한 이피아의 반지', '여명의 가디언 엔젤 링', '가디언 엔젤 링', '거대한 공포', '마이스터링', '마이스터 링', '리스트레인트 링', '컨티뉴어스 링']],
+    ['펜던트', ['카오스 혼테일의 목걸이', '혼테일의 목걸이', '매커네이터 펜던트', '도미네이터 펜던트', '데이브레이크 펜던트', '고통의 근원']], ['벨트', ['골든 클로버 벨트', '분노한 자쿰의 벨트', '몽환의 벨트']],
+    ['포켓 아이템', ['핑크빛 성배', '영생의 돌', '마도서']], ['기계 심장', ['플라즈마 하트', '페어리 하트', '블랙 하트', '컴플리트 언더컨트롤']], ['엠블렘', ['엠블렘', '미트라의 분노']],
+    ['뱃지', ['크리스탈 웬투스 뱃지', '창세의 뱃지']], ['어깨장식', ['숄더', '견장']], ['보조무기', ['소울실드', '보조무기']]
+  ];
+  function guess(line) { for (const [slot, ns] of NAME_SLOT) for (const n of ns) if (line.includes(n)) return { slot, name: n }; return null; }
+  function parsePrice(t) {
+    let m = t.match(/(\d[\d,]*(?:\.\d+)?)\s*억(?:\s*(\d[\d,]*)\s*만)?/); if (m) return num(m[1]) + num(m[2]) / 10000;
+    m = t.match(/(\d[\d,]{8,})\s*(?:메소)?/); if (m) return num(m[1]) / 1e8;
+    m = t.match(/(\d[\d,]*)\s*만\s*메소/); if (m) return num(m[1]) / 10000; return 0;
+  }
+  function parseListing(text, cls, level) {
+    const lines = String(text).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    let name = '', slot = '', star = 0, price = 0, delta = zero(), read = [], inSet = false;
+    for (const l of lines) {
+      if (/세트\s*효과/.test(l)) inSet = true;
+      if (inSet) { if (!price && /억|메소/.test(l)) price = parsePrice(l); continue; } // 세트 효과 수치는 아이템 옵션이 아님
+      const g = !name && guess(l); if (g) { name = g.name; slot = g.slot; }
+      const sm = l.match(/(?:스타포스|★)\s*:?\s*(\d{1,2})|(\d{1,2})\s*성(?!\S*배)/); if (sm && !star) star = +(sm[1] || sm[2]);
+      if (!price && (/억|메소|가격|즉시/.test(l) || /^\d[\d,]{8,}$/.test(l))) { price = parsePrice(l); if (price) continue; }
+      if (g || (sm && !/[+]/.test(l))) continue;
+      const d = readLine(l, cls, level);
+      if (JSON.stringify(d) !== JSON.stringify(zero())) { delta = add(delta, d); read.push(l); }
+    }
+    return { name, slot, star, price, delta, read, otherWorld: lines.some(l => /다른\s*월드|^W$/.test(l)) };
+  }
+
+  /* 여러 매물을 한꺼번에 붙여넣은 경우: 옵션과 가격을 다 읽은 뒤 새 아이템 이름이 나오면 다음 매물로 본다 */
+  function parseListings(text, cls, level) {
+    const out = []; let cur = [];
+    const flush = () => { const p = parseListing(cur.join('\n'), cls, level); if (p.name && p.read.length) out.push(p); };
+    for (const l of String(text).split(/\r?\n/)) {
+      if (guess(l) && cur.length) { const p = parseListing(cur.join('\n'), cls, level); if (p.name && p.read.length && p.price) { out.push(p); cur = []; } }
+      cur.push(l);
+    }
+    flush(); return out;
+  }
+
+  /* 보스: [이름, 난이도, 점수, 일반 전투력 컷(억), 입장 레벨] */
+  const BOSS = [
+    ['자쿰','카오스',100,0.02,90],['매그너스','하드',250,0.02,175],['벨룸','카오스',250,0.02,180],['파풀라투스','카오스',300,0.02,190],
+    ['스우','노멀',400,0.05,190],['데미안','노멀',400,0.05,190],['가디언 엔젤 슬라임','노멀',500,0.07,210],['루시드','이지',500,0.05,220],['윌','이지',500,0.07,235],['메이린','노멀',1000,0.07,260],
+    ['루시드','노멀',1000,0.09,220],['윌','노멀',1000,0.09,235],['더스크','노멀',1000,0.12,245],['듄켈','노멀',1000,0.12,255],
+    ['스우','하드',1500,0.14,190],['데미안','하드',1500,0.14,190],['진 힐라','노멀',2000,0.19,250],['더스크','카오스',2500,0.23,245],['윌','하드',2500,0.26,235],['진 힐라','하드',3000,0.28,250],['듄켈','하드',3000,0.28,255],
+    ['루시드','하드',2000,0.30,220],['가디언 엔젤 슬라임','카오스',2500,0.35,210],['선택받은 세렌','노멀',6000,0.38,260],['힐데','노멀',5000,0.40,270],['검은 마법사','하드',6000,0.45,255],
+    ['감시자 칼로스','이지',7000,0.53,265],['최초의 대적자','이지',7000,0.68,270],['선택받은 세렌','하드',8000,0.85,260],['카링','이지',9000,1.0,275],['벨로나','이지',9000,1.2,280],
+    ['힐데','하드',9000,1.5,280],['감시자 칼로스','노멀',10000,1.5,265],['최초의 대적자','노멀',12000,1.8,270],['힐데','익스트림',13000,2.5,285],['스우','익스트림',15000,2.6,190],['찬란한 흉성','노멀',15000,2.8,280]
+  ].map(([name, diff, pts, cut, lv]) => ({ name, diff, pts, cut, lv, id: diff + ' ' + name }));
+  const EST = new Set(['카오스 자쿰','하드 매그너스','카오스 벨룸','카오스 파풀라투스','노멀 데미안','노멀 가디언 엔젤 슬라임','이지 윌','노멀 루시드','노멀 더스크','하드 윌','하드 듄켈']);
+  BOSS.forEach(b => b.est = EST.has(b.id));
+  const TIER = [['브론즈',5000],['실버',10000],['골드',15000],['플래티넘',20000],['에메랄드',30000],['사파이어',40000],['다이아몬드',50000],['마스터',70000,'노멀 힐데'],['그랜드마스터',110000,'하드 힐데'],['챌린저',150000,'익스트림 힐데']];
+  function levelPoints(L, rate = 0) {
+    let p = 0; if (L >= 260) p += 3000;
+    for (let i = 261; i <= Math.min(L, 284); i++) p += i <= 269 ? 300 : i <= 274 ? 700 : i <= 279 ? 1000 : 1500;
+    if (L >= 285) p += 2000;
+    for (let i = 285; i <= 289; i++) { if (i > 285 && L >= i) p += 1000; if (L > i || (L === i && rate >= 50)) p += 1000; }
+    if (L >= 290) p += 2000;
+    for (let i = 290; i <= 294; i++) { if (i > 290 && L >= i) p += i <= 293 ? 600 : 800; for (const r of [20, 40, 60, 80]) if (L > i || (L === i && rate >= r)) p += i <= 292 ? 600 : 800; }
+    if (L >= 295) p += 1000;
+    return p;
+  }
+  const ORDER = { 이지: 0, 노멀: 1, 하드: 2, 카오스: 2, 익스트림: 3 };
+  function tierOf(points, done) { let cur = null, next = TIER[0]; for (let i = 0; i < TIER.length; i++) { const [n, p, b] = TIER[i]; if (points >= p && (!b || done.has(b))) { cur = TIER[i]; next = TIER[i + 1] || null; } else { next = TIER[i]; break; } } return { cur, next }; }
+
+  /* ───────── 6차 스킬(미하일) ─────────
+     조각 수: 나무위키 HEXA 매트릭스 표(2026-12-28 확인). 0→1부터 29→30까지 */
+  const FRAG = {
+    skill: [100,30,35,40,45,50,55,60,65,200,80,90,100,110,120,130,140,150,160,350,170,180,190,200,210,220,230,240,250,500],
+    third: [140,21,26,30,34,38,43,47,51,142,62,69,77,83,91,98,105,112,120,252,128,136,145,152,161,168,177,184,193,357],
+    mastery: [50,15,18,20,23,25,28,30,33,100,40,45,50,55,60,65,70,75,80,175,85,90,95,100,105,110,115,120,125,250],
+    boost: [75,23,27,30,34,38,42,45,49,150,60,68,75,83,90,98,105,113,120,263,128,135,143,150,158,165,173,180,188,375],
+    common: [125,38,44,49,57,63,69,75,82,300,110,124,138,152,165,179,193,207,220,525,234,248,262,275,289,303,317,330,344,750],
+    group: [90,25,30,35,40,45,50,55,60,180,73,81,90,98,107,115,124,132,141,315,151,160,170,179,189,198,208,217,227,450]
+  };
+  /* 5차 스킬 강화 코어의 최종 데미지: 1~9레벨 11~19%, 10~19레벨 25~34%, 20~29레벨 40~49%, 30레벨 60% */
+  const boostPct = L => L <= 0 ? 0 : L < 10 ? 10 + L : L < 20 ? 15 + L : L < 30 ? 20 + L : 60;
+  const lin = (first, step) => L => L <= 0 ? 0 : first + step * (L - 1);
+  /* add: 6차를 하나도 안 찍은 딜을 1로 놓았을 때 그 코어가 더하는 몫. mul: 전체에 곱해지는 버프.
+     첫 레벨과 레벨당 몫은 메이플스캐너 미하일 강화 순서(2026-12-28, 1.2.422 기준)의 단계별 상승폭에서 되짚은 값. rough는 총합만 알려져 고르게 나눈 코어 */
+  const HEXA = [
+    { id: '데들리 차지', name: '데들리 차지 VI · 파이널 어택 VI', type: 'mastery', re: /데들리 차지 VI|파이널 어택 VI/, add: lin(.0351, .0041) },
+    { id: '샤이닝 크로스', name: '샤이닝 크로스 VI', type: 'mastery', re: /샤이닝 크로스 VI/, add: lin(.0330, .0041) },
+    { id: '오펜시브 디펜스', name: '오펜시브 디펜스 VI · 소울 마제스티 VI', type: 'mastery', re: /오펜시브 디펜스 VI|소울 마제스티 VI/, add: lin(.0181, .0032) },
+    { id: '로얄 가드', name: '로얄 가드 VI · 인스톨 실드 VI', type: 'mastery', re: /로얄 가드 VI|인스톨 실드 VI/, mul: lin(.0257, .0026) },
+    { id: '소드 오브 소울 라이트', name: '소드 오브 소울 라이트 강화', type: 'boost', re: /소드 오브 소울 라이트/, add: L => .00167 * boostPct(L) },
+    { id: '클라우 솔라스', name: '클라우 솔라스 강화', type: 'boost', re: /클라우 솔라스/, add: L => .00085 * boostPct(L) },
+    { id: '라이트 오브 커리지', name: '라이트 오브 커리지 강화', type: 'boost', re: /라이트 오브 커리지/, add: lin(.0227, .0017), rough: true },
+    { id: '로 아이아스', name: '로 아이아스 강화', type: 'boost', re: /로 아이아스/, mul: lin(.0021, .0021), rough: true },
+    { id: '솔 헤카테', name: '솔 헤카테', type: 'common', re: /솔 헤카테/, add: lin(.0268, .0021), rough: true },
+    { id: '레디언스 오브 발러', name: '레디언스 오브 발러', type: 'third', re: /레디언스 오브 발러/, add: lin(.0145, .0013), rough: true },
+    { id: '나이트 임모탈스', name: '나이트 임모탈스', type: 'skill', re: /나이트 임모탈스/, add: lin(.0055, .0014) },
+    { id: '듀란달', name: '듀란달', type: 'skill', re: /듀란달/, add: lin(.0060, .0015), rough: true },
+    { id: '시그너스 팔랑크스', name: '시그너스 팔랑크스 VI', type: 'group', re: /시그너스 팔랑크스 VI/, add: lin(.0019, .0019), rough: true }
+  ];
+  function hexaLevels(raw, over = {}) {
+    if (raw?.basic?.character_class !== '미하일') return null;
+    const list = raw.hexa?.character_hexa_core_equipment, o = {};
+    for (const c of HEXA) { const hit = (list || []).filter(x => c.re.test(x.hexa_core_name || '')).map(x => num(x.hexa_core_level)); o[c.id] = over[c.id] != null ? num(over[c.id]) : hit.length ? Math.max(...hit) : 0; }
+    return o;
+  }
+  const hexaPower = lv => { let a = 1, m = 1; for (const c of HEXA) { const L = Math.max(0, Math.min(30, lv[c.id] || 0)); if (c.add) a += c.add(L); else m *= 1 + c.mul(L); } return a * m; };
+  const fragCost = (type, from, to) => { let s = 0; for (let i = from; i < to; i++) s += FRAG[type][i]; return s; };
+  const fragUsed = lv => HEXA.reduce((a, c) => a + fragCost(c.type, 0, lv[c.id] || 0), 0);
+  /* 다음 강화 구간: 10의 배수처럼 비싼 칸이 있어 한 칸씩 보지 않고, 조각당 상승폭이 가장 큰 도착 레벨을 고른다 */
+  function hexaNext(lv) {
+    const p0 = hexaPower(lv), out = [];
+    for (const c of HEXA) {
+      const L = lv[c.id] || 0; let best = null;
+      for (let t = L + 1; t <= 30; t++) { const frag = fragCost(c.type, L, t), gain = hexaPower({ ...lv, [c.id]: t }) / p0 - 1; if (!best || gain / frag > best.gain / best.frag * 1.0001) best = { core: c, from: L, to: t, frag, gain }; }
+      if (best) out.push(best);
+    }
+    return out.sort((a, b) => b.gain / b.frag - a.gain / a.frag);
+  }
+  /* 조각을 n개 썼을 때 가장 효율 좋게 찍은 헥사의 딜. 보스컷 기준으로 쓴다 */
+  const refMemo = {};
+  function hexaRef(frags) {
+    if (refMemo[frags]) return refMemo[frags];
+    let lv = {}, used = 0; HEXA.forEach(c => lv[c.id] = 0);
+    for (;;) { const n = hexaNext(lv).find(x => used + FRAG[x.core.type][x.from] <= frags); if (!n) break; used += FRAG[n.core.type][n.from]; lv = { ...lv, [n.core.id]: n.from + 1 }; }
+    return refMemo[frags] = hexaPower(lv);
+  }
+
+  /* ───────── 스타포스 기대 비용(억) ─────────
+     시도 비용은 일반 공식, 확률은 2026년 3월 상시 보정 뒤 값. 실패하면 유지, 터지면 12성에서 다시 시작. 예비 아이템 값은 넣지 않는다 */
+  const SF_P = [95, 90, 85, 85, 80, 75, 70, 65, 60, 55, 50, 45, 40, 35, 30, 30, 30, 15, 15, 15].map(x => Math.min(1, x * 1.05 / 100));
+  const SF_X = { 15: .0206, 16: .0206, 17: .0674, 18: .0674, 19: .0843 }, SF_D = { 10: 571, 11: 314, 12: 214, 13: 157, 14: 107, 15: 200, 16: 200, 17: 150, 18: 70, 19: 45 };
+  const tryCost = (lv, s) => { const L = Math.floor(lv / 10) * 10; return (s < 10 ? 1000 + L ** 3 * (s + 1) / 36 : 1000 + L ** 3 * Math.pow(s + 1, 2.7) / SF_D[s]) / 1e8; };
+  function starCost(lv, from, to) {
+    /* e[s]: s성에서 s+1성까지의 기대 비용, b[s]: 그동안 터지는 평균 횟수 */
+    const e = [], b = [];
+    for (let s = 0; s < to; s++) { const x = SF_X[s] || 0; let back = 0, bb = 0; if (x) for (let i = 12; i < s; i++) { back += e[i]; bb += b[i]; } e[s] = (tryCost(lv, s) + x * back) / SF_P[s]; b[s] = x * (1 + bb) / SF_P[s]; }
+    let c = 0, boom = 0; for (let s = from; s < to; s++) { c += e[s]; boom += b[s]; }
+    return { cost: c, boom };
+  }
+
+  /* ───────── 어센틱심볼 강화 비용(억): [n→n+1]. 8레벨부터는 확인된 표가 없어 넣지 않는다 */
+  const SYM = { 세르니움: [0, .365, .912, 1.607, 2.419, 3.315, 4.262, 5.229], 아르크스: [0, .417, 1.048, 1.861, 2.822, 3.9, 5.061, 6.274], 오디움: [0, .469, 1.185, 2.115, 3.225, 4.485, 5.86, 7.32], 도원경: [0, .522, 1.322, 2.368, 3.628, 5.07, 6.66, 8.366] };
+
+  /* ───────── 도핑과 버프 ───────── base: 솔로 컷 자료가 이미 쓴다고 보는 도핑 */
+  const BUFFS = [
+    { id: 'red', name: '반짝이는 빨간 별 물약 또는 고급 보스 킬러의 비약', eff: '보공 20%', d: { boss: 20 }, base: true },
+    { id: 'ied', name: '고급 관통의 비약', eff: '방무 20%', d: { ied: [20] }, base: true },
+    { id: 'ext', name: '익스트림 레드', eff: '공격력 30', d: { atk: 30 }, base: true },
+    { id: 'echo', name: '영웅의 메아리', eff: '공격력 4%', d: { atkPct: 4 }, base: true },
+    { id: 'hero', name: '고급 대영웅의 비약', eff: '데미지 10%', d: { dmg: 10 } },
+    { id: 'bless', name: '고급 대축복의 비약', eff: '올스탯 10%', d: { mainPct: 10, subPct: 10 } },
+    { id: 'smith', name: '장비 제작 명장 버프', eff: '크뎀 5%', d: { cd: 5 } }
+  ];
+  const nobleD = p => ({ boss: p, dmg: p, cd: p, ied: p ? [p] : [] });
+  function buffed(S, on, noble = 0) { let d = zero(); for (const b of BUFFS) if (on.has(b.id)) d = add(d, toD(b.d)); if (noble) d = add(d, toD(nobleD(noble))); return applyDelta(S, d); }
+  const baseBuffs = () => new Set(BUFFS.filter(b => b.base).map(b => b.id));
+  const buffRate = (S, on, noble, def) => power(buffed(S, on, noble), def).boss / power(buffed(S, baseBuffs(), 0), def).boss;
+
+  /* 레벨·포스 보정. [보스 레벨, 포스 종류, 요구 포스]. 페이즈마다 다르면 높은 쪽 */
+  const FIELD = {
+    '이지 루시드': [230, 'arc', 360], '노멀 루시드': [230, 'arc', 360], '하드 루시드': [230, 'arc', 360], '이지 윌': [235, 'arc', 560], '노멀 윌': [250, 'arc', 760], '하드 윌': [250, 'arc', 760],
+    '노멀 더스크': [255, 'arc', 730], '카오스 더스크': [255, 'arc', 730], '노멀 진 힐라': [250, 'arc', 820], '하드 진 힐라': [250, 'arc', 900], '노멀 듄켈': [265, 'arc', 850], '하드 듄켈': [265, 'arc', 850], '하드 검은 마법사': [275, 'arc', 1320],
+    '노멀 선택받은 세렌': [270, 'aut', 200], '하드 선택받은 세렌': [275, 'aut', 200], '이지 감시자 칼로스': [270, 'aut', 200], '노멀 감시자 칼로스': [280, 'aut', 300], '이지 카링': [275, 'aut', 230], '이지 최초의 대적자': [270, 'aut', 220], '노멀 최초의 대적자': [280, 'aut', 320],
+    '이지 벨로나': [280, 'aut', 400], '노멀 찬란한 흉성': [280, 'aut', 400], '노멀 힐데': [270], '하드 힐데': [280], '익스트림 힐데': [285]
+  };
+  function levelRate(diff) { if (diff >= 0) return 1.1 + .02 * Math.min(5, diff); const t = [1.1, 1.053, 1.007, .962, .918, .875]; if (diff >= -5) return t[-diff]; return Math.max(0, .875 * (1 - (-diff - 5) / 35)); }
+  function forceRate(kind, have, need) {
+    if (kind === 'arc') { const r = have / need; if (r >= 1.5) return 1.5; if (r >= 1.3) return 1.3; if (r >= 1.1) return 1.1; return Math.max(.1, Math.floor(r * 10 + 1e-9) / 10 > 1 ? 1 : Math.floor(r * 10 + 1e-9) / 10); }
+    const g = Math.floor((have - need) / 10); return g >= 0 ? Math.min(1.25, 1 + .05 * g) : Math.max(.05, 1 + .1 * g);
+  }
+  function forces(raw) {
+    const st = Object.fromEntries((raw.stat?.final_stat || []).map(x => [x.stat_name, num(x.stat_value)])), sum = re => (raw.symbol?.symbol || []).filter(s => re.test(s.symbol_name || '')).reduce((a, s) => a + num(s.symbol_force), 0);
+    return { arc: st['아케인포스'] || sum(/아케인/), aut: st['어센틱포스'] || sum(/어센틱/) };
+  }
+  /* 솔로 컷 대비 내 배율. 컷은 기본 도핑을 쓰고 노블은 없으며, 보스보다 5레벨 높고 요구 포스를 채운 상태로 본다(아케인은 만렙 1,320 기준) */
+  function bossRate(B, b, o) {
+    const f = FIELD[b.id], F = o.forces || {}, k = o.adj || 1, cp = B.cp / (b.cut * k * 1e8);
+    const lvl = f ? levelRate(B.S.level - f[0]) / 1.2 : 1;
+    const fr = f && f[1] && F[f[1]] ? forceRate(f[1], F[f[1]], f[2]) / (f[1] === 'arc' ? forceRate('arc', 1320, f[2]) : 1) : 1;
+    const hx = o.hexa ? hexaPower(o.hexa) / hexaRef(o.refFrag || 2000) : 1, bf = o.buff || 1;
+    /* 전투력에는 방어율 무시가 들어 있지 않다. 95%보다 낮으면 그만큼 깎는다 */
+    const pv = x => power({ ...B.S, ied: x }, 380), ref = pv(95), ig = Math.min(1, B.S.ied ? (pv(B.S.ied).boss / ref.boss) : 1);
+    return { r: cp * bf * hx * lvl * fr * ig * (o.party || 1), cp, buff: bf, hexa: hx, level: lvl, force: fr, ied: ig, kind: f && f[1], needForce: f && f[2], have: f && F[f[1]] };
+  }
+
+  /* ───────── 스펙업 순서 ─────────
+     후보를 모두 '보스 딜 상승폭 ÷ 메소'로 비교하고, 가장 싼 것부터 적용하며 매번 다시 계산한다 */
+  function placeOn(B, slot, c) {
+    const old = B.items.find(i => i.slot === slot), names = B.items.map(i => i.item_name), after = B.items.filter(i => i.slot !== slot).map(i => i.item_name).concat(c.name);
+    let d = add(zero(), c.delta); if (old) d = add(d, old.delta, -1);
+    d = add(add(d, setDelta(setCounts(names), B.S.cls), -1), setDelta(setCounts(after), B.S.cls));
+    const it = { ...(old || {}), slot, item_name: c.name, starforce: String(c.star || 0), delta: c.delta, bought: true };
+    return { ...B, S: applyDelta(B.S, d), items: B.items.filter(i => i.slot !== slot).concat(it) };
+  }
+  function specOrder(B, raw, o) {
+    const run = x => orderRun(B, raw, { ...o, ...x }), first = run({});
+    if (!o.budget || !o.strict) return first;
+    /* 예산이 있으면 비싼 아이템 하나를 꼭 넣는 경우도 따져 보고, 예산 안의 총합이 가장 큰 쪽을 쓴다 */
+    const inside = rows => rows.reduce((g, r) => r.over ? g : g * (1 + r.gain), 1);
+    let best = first, tried = new Set();
+    for (const r of first) if (r.over && r.kind === '구매' && r.cost <= o.budget && !tried.has(r.key) && tried.size < 8) { tried.add(r.key); const y = run({ force: r.key }); if (inside(y) > inside(best) * 1.0005) best = y; }
+    return best;
+  }
+  function orderRun(B, raw, o) {
+    const def = o.def || 380, price = o.price || {}, fragEok = (o.frag || 540) / 1e4, noStar = o.noStar || new Set(), limit = o.limit || 300, maxSteps = o.max || 400;
+    const buys = [];
+    for (const a of alternatives(B, def)) { const id = `buy|${a.slot}|${a.name}|${a.star}|${a.spec}`; const p = price[id] != null ? num(price[id]) : a.price; if (p > 0 && a.cand) buys.push({ id, slot: a.slot, price: p, c: a.cand, spec: a.spec, note: a.note, ref: a.price }); }
+    (o.cands || []).forEach((c, i) => { if (cost(c) > 0) buys.push({ id: `mine|${i}|${c.name}`, slot: c.slot.replace(/^(반지|펜던트).*/, '$1'), price: cost(c), c, spec: '내가 넣은 매물', mine: true }); });
+    let X = { ...B, items: B.items.slice() }, lv = o.hexa ? { ...o.hexa } : null, syms = (raw.symbol?.symbol || []).filter(s => /어센틱/.test(s.symbol_name || '')).map(s => ({ region: Object.keys(SYM).find(k => String(s.symbol_name).includes(k)), lv: num(s.symbol_level), have: num(s.symbol_growth_count), need: num(s.symbol_require_growth_count) })).filter(s => s.region);
+    const hs = raw.hexaStat || {}, sum20 = c => c && num(c.main_stat_level) + num(c.sub_stat_level_1) + num(c.sub_stat_level_2) >= 20, core = k => (hs[k] || [])[0];
+    let stat3 = o.hexa && B.S.level >= 270 && core('character_hexa_stat_core_2') && !core('character_hexa_stat_core_3') && sum20(core('character_hexa_stat_core_2'));
+    const steps = []; let spent = 0, over = false, hold = o.force ? buys.find(b => b.id === o.force) : null;
+    while (steps.length < maxSteps && spent < limit) {
+      const p0 = power(X.S, def).boss, opts = [];
+      if (lv) for (const n of hexaNext(lv)) opts.push({ key: `hexa|${n.core.id}`, kind: '6차', name: n.core.name, from: n.from, to: n.to, frag: n.frag, cost: n.frag * fragEok, gain: n.gain, rough: n.core.rough, go: () => { lv = { ...lv, [n.core.id]: n.to }; } });
+      if (stat3) { const S1 = { ...applyDelta(X.S, toD({ atk: 40, ied: [4] })), }; S1.mainFlat = X.S.mainFlat + 800; opts.push({ key: 'stat3', kind: '6차', name: 'HEXA 스탯 III', text: '열고 20레벨까지(평균적인 결과로 계산)', frag: 672, cost: 672 * fragEok, gain: power(S1, def).boss / p0 - 1, rough: true, go: () => { X = { ...X, S: S1 }; stat3 = false; } }); }
+      for (const s of syms) { const c = SYM[s.region][s.lv]; if (!c) continue; const S1 = { ...X.S, mainFlat: X.S.mainFlat + 200 }; opts.push({ key: `sym|${s.region}`, kind: '심볼', name: `어센틱심볼 ${s.region}`, from: s.lv, to: s.lv + 1, cost: c, gain: power(S1, def).boss / p0 - 1, short: s.need && s.have < s.need ? `성장치 ${s.have}/${s.need}` : '', go: () => { X = { ...X, S: S1 }; s.lv++; s.have = 0; s.need = 0; } }); }
+      for (const it of X.items) {
+        if (it.bought || noStar.has(it.slot) || !FIND[/^반지/.test(it.slot) ? '반지' : it.slot] || !setOf(it.item_name)) continue;
+        const star = num(it.starforce), ilv = num(it.item_base_option?.base_equipment_level) || itemInfo(it.item_name)?.lv; if (!ilv || ilv < 130) continue;
+        for (const t of [15, 17, 18]) if (t > star && t <= maxStar(ilv)) { const id = `star|${it.slot}|${star}|${t}`, k = starCost(ilv, star, t), d = starGain(ilv, star, t), S1 = applyDelta(X.S, d); opts.push({ key: `star|${it.slot}`, id, kind: '스타포스', slot: it.slot, name: `${it.slot} ${it.item_name}`, from: star, to: t, cost: price[id] != null ? num(price[id]) : k.cost, boom: k.boom, gain: power(S1, def).boss / p0 - 1, go: () => { X = { ...X, S: S1, items: X.items.map(x => x === it ? { ...it, starforce: String(t), delta: add(it.delta, d) } : x) }; } }); }
+      }
+      for (const b of buys) {
+        let best = null; for (const s of slotsFor(b.slot, X.items)) { const r = evaluate(X, { [s]: b.c }, def); if (r && (!best || r.bossGain > best.r.bossGain)) best = { r, s }; }
+        if (best) opts.push({ key: b.id, id: b.id, kind: '구매', slot: best.s, name: b.c.name, text: `${b.c.star ? b.c.star + '성 ' : ''}${b.spec}`, cost: b.price, gain: best.r.bossGain, note: b.note, mine: b.mine, go: () => { X = placeOn(X, best.s, b.c); b.done = true; } });
+      }
+      let ok = opts.filter(x => x.gain > 1e-5 && x.cost > 0 && !(x.kind === '구매' && buys.find(b => b.id === x.id)?.done));
+      if (!ok.length) break;
+      if (o.strict && o.budget && !over) {
+        const left = o.budget - spent + 1e-9, res = hold && !hold.done ? hold.price : 0;
+        let fit = ok.filter(x => x.id && res && x.id === hold.id || x.cost <= left - res); if (!fit.length && res) { hold = null; fit = ok.filter(x => x.cost <= left); }
+        if (fit.length) ok = fit; else over = true;
+      }
+      ok.sort((a, b) => b.gain / b.cost - a.gain / a.cost);
+      const s = ok[0]; s.go(); delete s.go; s.over = over; spent += s.cost; steps.push(s);
+    }
+    /* 직접 강화한 뒤 곧 사서 갈아끼울 부위라면 강화비가 버려지므로 빼고 다시 계산한다 */
+    const within = []; let acc = 0; for (const s of steps) { acc += s.cost; if (o.strict && o.budget ? s.over : acc > (o.budget || 100)) break; within.push(s); }
+    const waste = within.filter(s => s.kind === '구매').map(s => s.slot).filter(sl => within.some(x => x.kind === '스타포스' && x.slot === sl) && !noStar.has(sl));
+    if (waste.length) return orderRun(B, raw, { ...o, noStar: new Set([...noStar, ...waste]) });
+    /* 효율이 비슷한 구간 안에서 같은 항목의 잔단계를 한 줄로 합친다 */
+    const rows = []; let bucket = [], top = 0;
+    const flush = () => { bucket.sort((a, b) => b.gain / b.cost - a.gain / a.cost); rows.push(...bucket); bucket = []; };
+    for (const s of steps) {
+      const e = s.gain / s.cost; if (!bucket.length || e < top * .7 || bucket[0].over !== s.over) { flush(); top = e; }
+      const m = bucket.find(x => x.key === s.key && s.from != null && x.to === s.from && x.kind !== '구매');
+      if (m) { m.to = s.to; m.cost += s.cost; m.gain = (1 + m.gain) * (1 + s.gain) - 1; if (s.frag) m.frag += s.frag; if (s.boom) m.boom = (m.boom || 0) + s.boom; m.id = null; } else bucket.push({ ...s });
+    }
+    flush();
+    let cum = 0, g = 1; for (const r of rows) { cum += r.cost; g *= 1 + r.gain; r.cum = cum; r.total = g - 1; r.per100 = r.gain / r.cost * 100; if (r.kind === '구매' && !r.mine) r.wait = r.slot === '엠블렘' ? '2월 초부터' : STAGE.b100.wait[r.slot] || ''; }
+    return rows;
+  }
+
+  return { num, CLASS, zero, add, readLine, readLines, itemDelta, itemPots, buildState, applyDelta, power, evaluate, bestPlace, bestCombo, cost, diagnose, unitValues, parseListing, parseListings, parsePrice, guess, starGain, maxStar, itemInfo, ITEMS, alternatives, fitted, SPEC, addGrade, setCounts, setOf, SETS, BOSS, TIER, ORDER, levelPoints, tierOf, slotsFor, STAGE, HEXA, FRAG, hexaLevels, hexaPower, hexaNext, hexaRef, fragUsed, starCost, SYM, BUFFS, baseBuffs, buffed, buffRate, FIELD, levelRate, forceRate, forces, bossRate, specOrder };
+})();
+if (typeof module !== 'undefined') module.exports = ENGINE;
+</script>
+<script>/* 예시 캐릭터: 실제 인물이 아닌 가상 데이터. 공식 API 명세와 같은 모양 */
+const SAMPLE = (() => {
+  const I = (slot, name, star, lv, t, pot = [], adi = [], x = {}) => ({
+    item_equipment_part: slot, item_equipment_slot: slot, item_name: name, starforce: String(star), special_ring_level: 0,
+    item_total_option: { str: '0', dex: '0', attack_power: '0', boss_damage: '0', ignore_monster_armor: '0', all_stat: '0', damage: '0', ...t },
+    item_base_option: { base_equipment_level: lv }, item_add_option: x.addo || {},
+    potential_option_grade: x.g ?? (pot.length ? '유니크' : null), additional_potential_option_grade: adi.length ? '에픽' : null,
+    potential_option_1: pot[0], potential_option_2: pot[1], potential_option_3: pot[2],
+    additional_potential_option_1: adi[0], additional_potential_option_2: adi[1], additional_potential_option_3: adi[2], ...(x.raw || {})
+  });
+  const EG = typeof ENGINE !== 'undefined' ? ENGINE : require('./engine.js');
+  /* 장신구는 실제 기본 수치 + 스타포스 + 주문서 작 + 추옵으로 만든다 */
+  const J = (slot, name, star, scroll, ao, pot, adi) => { const n = EG.itemInfo(name), s = EG.starGain(n.lv, 0, star), o = { str: 0, dex: 0, attack_power: 0, all_stat: 0, ...ao };
+    return I(slot, name, star, n.lv, { str: String(n.all + s.main + o.str), dex: String(n.all + s.main + o.dex), attack_power: String(n.atk + s.atk + n.slots * scroll + o.attack_power), all_stat: String(o.all_stat) }, pot, adi, { addo: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(v)])) }); };
+  const A = '공격력 +10', armor = (s, n) => I(s, n, 20, 200, { str: '265', dex: '190', attack_power: '92', all_stat: '5' }, ['STR +9%', 'STR +6%', 'STR +6%'], ['공격력 +11', 'STR +4%', 'DEX +4%']);
+  const items = [
+    armor('모자', '도전자의 나이트헬름'), armor('상의', '도전자의 나이트아머'), armor('하의', '도전자의 나이트팬츠'), armor('신발', '도전자의 나이트슈즈'), armor('장갑', '도전자의 나이트글러브'), armor('망토', '도전자의 나이트케이프'), armor('어깨장식', '도전자의 나이트숄더'),
+    I('무기', '도전자의 세이버', 18, 200, { str: '190', dex: '150', attack_power: '520', boss_damage: '30', ignore_monster_armor: '20', all_stat: '5' }, ['보스 몬스터 데미지 +40%', '공격력 +9%', '몬스터 방어율 무시 +30%'], ['공격력 +9%', '공격력 +6%', 'STR +6%'], { g: '레전드리' }),
+    I('보조무기', '정의의 소울실드', 0, 100, { str: '12', dex: '12' }, ['공격력 +9%', 'STR +6%', '방어력 +6%'], ['공격력 +6%', 'STR +10', '최대 HP +60']),
+    I('엠블렘', '골드 시그너스 엠블렘', 0, 100, { str: '10', dex: '10', attack_power: '2' }, ['공격력 +9%', '공격력 +6%', 'STR +6%'], ['공격력 +6%', 'DEX +10', '점프력 +6']),
+    J('얼굴장식', '응축된 힘의 결정석', 10, 2, { str: 25, all_stat: 3 }, ['STR +9%', 'DEX +6%', '최대 HP +6%'], [A]),
+    J('눈장식', '파풀라투스 마크', 17, 3, { str: 40, all_stat: 4 }, ['STR +9%', 'STR +6%', '방어력 +6%'], [A, 'STR +10']),
+    J('귀고리', '데아 시두스 이어링', 12, 2, { str: 28, all_stat: 3 }, ['STR +6%', '올스탯 +3%', '최대 HP +6%'], []),
+    J('벨트', '골든 클로버 벨트', 17, 4, { str: 42, all_stat: 5 }, ['STR +9%', 'STR +6%', 'LUK +6%'], [A, A]),
+    J('펜던트', '도미네이터 펜던트', 15, 3, { str: 36, all_stat: 4 }, ['STR +9%', 'STR +6%', 'INT +6%'], [A]),
+    J('펜던트2', '매커네이터 펜던트', 10, 2, { str: 24, all_stat: 3 }, ['STR +6%', '최대 HP +6%', '방어력 +6%'], []),
+    I('반지1', '이터널 플레임 링', 0, 100, { str: '15', dex: '15', attack_power: '10' }, ['STR +12%', 'STR +9%', '최대 HP +9%'], [A], { g: '레전드리' }),
+    I('반지2', '어비스 헌터스 링', 0, 100, { str: '15', dex: '15', attack_power: '10' }, ['STR +9%', 'STR +6%', '방어력 +6%'], [A]),
+    J('반지3', '여명의 가디언 엔젤 링', 17, 4, {}, ['STR +9%', 'STR +6%', '올스탯 +6%'], [A, 'STR +12']),
+    I('반지4', '챌린저스 리스트레인트 링', 0, 110, { str: '4', dex: '4', attack_power: '4' }, [], [], { raw: { special_ring_level: 4 } }),
+    I('포켓 아이템', '핑크빛 성배', 0, 140, { str: '65', dex: '40', attack_power: '8', all_stat: '5' }, [], [], { addo: { str: '45', all_stat: '5' } }),
+    I('기계 심장', '페어리 하트', 8, 100, { str: '27', dex: '22', attack_power: '92' }, ['STR +9%', 'STR +6%', 'INT +6%'], [A]),
+    I('뱃지', '크리스탈 웬투스 뱃지', 0, 130, { str: '10', dex: '10', attack_power: '5' }), I('훈장', '챌린저스 월드의 도전자', 0, 0, { boss_damage: '5' })
+  ];
+  const basic = { character_name: '예시캐릭터', world_name: '챌린저스', character_class: '미하일', character_level: 281, character_exp_rate: '37.214', liberation_quest_clear: '0', character_image: '' };
+  const symbol = { symbol: [{ symbol_name: '아케인심볼 : 소멸의 여로', symbol_level: 20, symbol_force: '1320', symbol_str: '13200' }, { symbol_name: '어센틱심볼 : 세르니움', symbol_level: 11, symbol_force: '240', symbol_str: '15400' }] };
+  const hyper = { use_preset_no: '1', hyper_stat_preset_1: [{ stat_type: 'STR', stat_level: 5, stat_increase: '힘 150 증가' }, { stat_type: '보스 몬스터 공격 시 데미지 증가', stat_level: 11, stat_increase: '보스 몬스터 공격 시 데미지 39% 증가' }] };
+  const hexaStat = { character_hexa_stat_core: [{ main_stat_name: '크리티컬 데미지 증가', sub_stat_name_1: '공격력 증가', sub_stat_name_2: '주력 스탯 증가', main_stat_level: 6, sub_stat_level_1: 6, sub_stat_level_2: 8 }] };
+  const hexa = { character_hexa_core_equipment: [['샤이닝 크로스 VI', 9], ['오펜시브 디펜스 VI/소울 마제스티 VI', 6], ['데들리 차지 VI/파이널 어택 VI', 9], ['로얄 가드 VI/인스톨 실드 VI', 4], ['라이트 오브 커리지 강화', 1], ['소드 오브 소울 라이트 강화', 1], ['솔 헤카테', 1]].map(([hexa_core_name, hexa_core_level]) => ({ hexa_core_name, hexa_core_level })) };
+  const other = { other_stat: [{ other_stat_type: '챌린저스 아티팩트', stat_info: [{ stat_name: 'STR', stat_value: '65' }, { stat_name: 'STR %', stat_value: '20' }, { stat_name: '공격력', stat_value: '40' }] }] };
+  /* 장비에서 거꾸로 최종 스탯을 만들어, 분해 결과가 이 값으로 되돌아오는지 검증할 수 있게 한다 */
+  const E = typeof ENGINE !== 'undefined' ? ENGINE : require('./engine.js'), cls = E.CLASS['미하일'];
+  const eq = items.reduce((a, i) => E.add(a, E.itemDelta(i, cls, 281)), E.zero());
+  const truth = { mainBase: 3350 + eq.main, mainPct: eq.mainPct + 20, mainFlat: 13200 + 15400 + 150 + 800, atkBase: 780 + eq.atk, atkPct: eq.atkPct + 10, subBase: 900 + eq.sub, subPct: eq.subPct };
+  const STR = truth.mainBase * (1 + truth.mainPct / 100) + truth.mainFlat, DEX = truth.subBase * (1 + truth.subPct / 100), ATK = truth.atkBase * (1 + truth.atkPct / 100);
+  const boss = 239, dmg = 62, cd = 71.5, cp = Math.floor((4 * STR + DEX) / 100 * ATK * (1 + (boss + dmg) / 100) * (1.35 + cd / 100));
+  const stat = { final_stat: Object.entries({ STR: Math.floor(STR), DEX: Math.floor(DEX), INT: 420, LUK: 430, 공격력: Math.floor(ATK), 마력: 900, 데미지: dmg, '보스 몬스터 데미지': boss, '크리티컬 확률': 100, '크리티컬 데미지': cd, '방어율 무시': 94.6, 전투력: cp }).map(([a, b]) => ({ stat_name: a, stat_value: String(b) })) };
+  return { basic, stat, item: { preset_no: 1, item_equipment: items }, symbol, hyper, hexaStat, hexa, other, set: { set_effect: [] }, scheduler: null, truth };
+})();
+if (typeof module !== 'undefined') module.exports = SAMPLE;
+</script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('mgg.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('mgg.'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('mgg.'+k)}catch{}}};
+const eok=v=>v>=100?Math.round(v)+'억':(+v.toFixed(v>=10?1:2))+'억';
+const cpText=v=>v>=1e8?(v/1e8).toFixed(2)+'억':Math.round(v/1e4).toLocaleString()+'만';
+const pc=(v,p=true)=>(v>=0&&p?'+':'')+(v*100).toFixed(2)+'%';
+/* 매물, 최저가, 보정값, 격파 기록은 캐릭터마다 따로 저장한다(본캐와 부캐가 섞이지 않게) */
+const PER=['cands','quick','fix','opt','done','budget','hexa','prices'];
+const cs={get:(k,d)=>store.get(`@${A.who}.${k}`,d),set:(k,v)=>store.set(`@${A.who}.${k}`,v),del:k=>store.del(`@${A.who}.${k}`)};
+function become(who){A.who=who;A.cands=cs.get('cands',[]);A.quick=cs.get('quick',{});A.fix=cs.get('fix',{});A.opt={def:380,...cs.get('opt',{})};A.done=new Set(cs.get('done',[]));A.budget=cs.get('budget','');A.hexaFix=cs.get('hexa',{});A.prices=cs.get('prices',{});A.form=null;A.sel=null}
+{const n=store.get('nick','');for(const k of PER){const v=store.get(k,null);if(v!=null){if(n&&store.get(`@${n}.${k}`,null)==null)store.set(`@${n}.${k}`,v);store.del(k)}}}
+const A={key:store.get('key',''),raw:null,B:null,sample:false,tab:'plan',time:null};become('');
+function say(t,err){const m=$('#msg');m.textContent=t||'';m.className=t?(err?'on err':'on'):''}
+
+/* 공식 API 호출: 개발 단계 키는 초당 5건까지라 간격을 둔다 */
+const API='https://open.api.nexon.com/maplestory/v1';let last=0;
+const ERR={OPENAPI00003:'캐릭터 식별자가 맞지 않습니다. 닉네임을 다시 확인하세요.',OPENAPI00004:'닉네임을 찾지 못했습니다. 띄어쓰기와 철자를 확인하세요.',OPENAPI00005:'API 키가 맞지 않습니다. 넥슨 Open API에서 메이플스토리용 키를 다시 복사하세요.',OPENAPI00007:'오늘 호출량(개발 단계 1,000건)을 다 썼거나 너무 빨리 불렀습니다. 잠시 뒤 다시 시도하세요.',OPENAPI00009:'넥슨이 데이터를 준비하는 중입니다. 잠시 뒤 다시 시도하세요.',OPENAPI00010:'게임 점검 중에는 불러올 수 없습니다.',OPENAPI00011:'Open API 점검 중에는 불러올 수 없습니다.'};
+async function call(path,q){
+  const wait=Math.max(0,last+230-Date.now());last=Date.now()+wait;if(wait)await new Promise(r=>setTimeout(r,wait));
+  let r;try{r=await fetch(`${API}/${path}?${new URLSearchParams(q)}`,{headers:{'x-nxopen-api-key':A.key}})}catch{throw new Error('넥슨 서버에 연결하지 못했습니다. 인터넷 연결을 확인하세요.')}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(ERR[j.error?.name]||j.error?.message||`오류 ${r.status}`);e.code=j.error?.name;throw e}
+  return j;
+}
+async function load(nick){
+  if(!A.key){view('setup');return}
+  $('#go').disabled=true;say('캐릭터 정보를 불러오는 중입니다.');
+  try{
+    const {ocid}=await call('id',{character_name:nick});const raw={},miss=[];
+    for(const [k,p,must] of [['basic','character/basic',1],['stat','character/stat',1],['item','character/item-equipment',1],['symbol','character/symbol-equipment'],['hyper','character/hyper-stat'],['hexaStat','character/hexamatrix-stat'],['hexa','character/hexamatrix'],['other','character/other-stat'],['set','character/set-effect'],['scheduler','scheduler/character-state']]){
+      try{raw[k]=await call(p,{ocid})}catch(e){if(must)throw e;raw[k]=null;if(k!=='scheduler')miss.push(k)}
+    }
+    become(nick);A.raw=raw;A.sample=false;A.time=new Date();store.set('nick',nick);rebuild();
+    say(miss.length?'일부 정보를 받지 못해 주스탯 분해가 부정확할 수 있습니다. 계산 보정 탭을 확인하세요.':'');view('app');
+  }catch(e){say(e.message,true);if(e.code==='OPENAPI00005')view('setup')}finally{$('#go').disabled=false}
+}
+function rebuild(){A.B=ENGINE.buildState(A.raw,A.fix);A.goal=A.opt.goal||(A.B.cp<1e8?'b100':'gm');A.diag=ENGINE.diagnose(A.B,A.opt.def,A.goal)}
+/* 6차 레벨: API 값에 직접 고친 값을 덮는다. 미하일이 아니거나 정보가 없으면 null */
+const HX=()=>{if(A.B?.S.clsName!=='미하일')return null;const got=A.raw.hexa?.character_hexa_core_equipment?.length||Object.keys(A.hexaFix).length;return got?ENGINE.hexaLevels(A.raw,A.hexaFix):null};
+const buffSet=()=>A.opt.buffs?new Set(A.opt.buffs):ENGINE.baseBuffs();
+const rate=(b,buff)=>ENGINE.bossRate(A.B,b,{adj:adj(),hexa:HX(),refFrag:A.opt.refFrag||2000,forces:ENGINE.forces(A.raw),buff:buff??ENGINE.buffRate(A.B.S,buffSet(),A.opt.noble||0,A.opt.def),party:A.opt.party||1});
+const adj=()=>A.opt.adj??(A.B?.S.clsName==='미하일'?1.09:1);
+
+/* 화면 */
+function view(v){A.view=v;v==='setup'?setup():app()}
+function setup(){
+  $('#main').innerHTML=`<section class="setup"><h2>API 키를 한 번만 등록하면 됩니다</h2><p class="mute">키는 이 컴퓨터의 브라우저에만 저장되고 넥슨 서버로만 전송됩니다. 다른 사람이나 채팅창에 붙여넣지 마세요.</p>
+  <ol><li><a href="https://openapi.nexon.com/ko/my-application/" target="_blank" rel="noopener">넥슨 Open API</a>에 게임 계정으로 로그인합니다.</li><li>애플리케이션 등록에서 게임은 메이플스토리, 타입은 개발 단계를 고릅니다.</li><li>발급된 키를 아래에 붙여넣습니다.</li></ol>
+  <form id="keyform"><div class="keyrow"><input id="key" type="password" placeholder="API 키" aria-label="API 키" value="${esc(A.key)}" autocomplete="off"><button class="main">키 저장</button></div>
+  <label class="check"><input type="checkbox" id="keep" checked> 다음에도 쓰도록 이 브라우저에 저장</label></form>
+  <button id="demo">키 없이 예시 캐릭터로 둘러보기</button>${A.key?' <button class="text" id="forget">저장된 키 지우기</button>':''}</section>`;
+  $('#keyform').onsubmit=e=>{e.preventDefault();A.key=$('#key').value.trim();$('#keep').checked?store.set('key',A.key):store.del('key');if(!A.key)return say('API 키를 입력하세요.',true);const n=$('#nick').value.trim();n?load(n):say('키를 저장했습니다. 위에 닉네임을 입력하고 불러오기를 누르세요.')};
+  $('#demo').onclick=()=>{become('예시');A.raw=SAMPLE;A.sample=true;A.time=null;rebuild();say('예시 캐릭터입니다. 실제 인물이 아닌 가상 데이터입니다.');view('app')};
+  if($('#forget'))$('#forget').onclick=()=>{A.key='';store.del('key');say('저장된 키를 지웠습니다.');setup()};
+}
+const GRID=['반지4','','모자','','엠블렘','반지3','펜던트2','얼굴장식','','뱃지','반지2','펜던트','눈장식','귀고리','훈장','반지1','무기','상의','어깨장식','보조무기','포켓 아이템','벨트','하의','장갑','망토','','','신발','','기계 심장'];
+const TABS=[['plan','무엇부터'],['order','스펙업 순서'],['hexa','6차 스킬'],['alt','대체 아이템'],['shop','매물 비교'],['boss','보스와 티어'],['calib','계산 보정']];
+function app(){
+  const {S,items,cp}=A.B,b=A.raw.basic,by=Object.fromEntries(items.map(i=>[i.slot,i])),dg=Object.fromEntries(A.diag.map(d=>[d.slot,d]));
+  $('#main').innerHTML=`<aside><div class="who"><b>${esc(b.character_name)}</b><span class="mute">${esc(b.world_name)}, ${esc(b.character_class)}</span></div>
+  <div class="mute">${b.character_level}레벨 ${(+b.character_exp_rate||0).toFixed(1)}%</div><div class="cp">${cpText(cp)}</div><div class="mute">장비창 기준 전투력</div>
+  <div class="eq">${GRID.map(s=>{if(!s)return'<div class="slot none"></div>';const i=by[s],d=dg[s];if(!i)return`<div class="slot empty">${s}</div>`;
+    return`<button class="slot" data-slot="${s}" data-g="${esc(i.potential_option_grade||'')}" aria-pressed="${A.sel===s}" title="${esc(i.item_name)}">${i.item_icon?`<img src="${esc(i.item_icon)}" alt="">`:`<span class="nm">${esc(i.item_name)}</span>`}${+i.starforce?`<span class="st">★${i.starforce}</span>`:''}${d&&d.gain>.0005?`<span class="up">${pc(d.gain)}</span>`:''}</button>`}).join('')}</div>
+  <div class="legend">노란 띠는 ${ENGINE.STAGE[A.goal].name}까지 올렸을 때 늘어나는 보스 딜입니다. 칸을 누르면 옵션이 보입니다.</div><div id="detail"></div></aside>
+  <section><nav role="tablist">${TABS.map(([k,t])=>`<button role="tab" data-tab="${k}" aria-selected="${A.tab===k}">${t}</button>`).join('')}</nav><div id="pane"></div></section>`;
+  document.querySelectorAll('.slot[data-slot]').forEach(e=>e.onclick=()=>{A.sel=e.dataset.slot;document.querySelectorAll('.slot[data-slot]').forEach(x=>x.setAttribute('aria-pressed',x===e));detail()});
+  document.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>{A.tab=e.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===e));pane()});
+  detail();pane();
+}
+function detail(){
+  const i=A.B.items.find(x=>x.slot===A.sel),d=A.diag.find(x=>x.slot===A.sel);if(!i){$('#detail').innerHTML='';return}
+  const p=ENGINE.itemPots(i),ul=a=>a.length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<div class="mute">없음</div>';
+  $('#detail').innerHTML=`<b>${esc(i.item_name)}</b> <span class="mute">${esc(i.slot)}${+i.starforce?`, ${i.starforce}성`:''}${ENGINE.addGrade(i,A.B.S.cls)?`, 추옵 ${Math.round(ENGINE.addGrade(i,A.B.S.cls))}급`:''}</span>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px"><div>잠재능력${ul(p.pot)}</div><div>에디셔널${ul(p.adi)}</div></div><p style="margin-top:10px">목표: ${esc(d?.label||'-')}</p>`;
+}
+const pane=()=>({plan,order,hexa,alt,shop,boss,calib})[A.tab]();
+/* 무엇부터 탭에서 최저가만 적은 부위: 목표 옵션을 갖춘 매물로 본다 */
+const quickKey=d=>`${A.goal}|${d.slot}`,quick=()=>A.diag.filter(d=>d.cand&&ENGINE.num(A.quick[quickKey(d)])>0).map(d=>({...d.cand,price:ENGINE.num(A.quick[quickKey(d)]),quick:quickKey(d)}));
+const all=()=>A.cands.concat(quick());
+const results=()=>all().map(c=>({c,r:ENGINE.bestPlace(A.B,c,A.opt.def)}));
+const unitPrice=()=>{const u=results().filter(x=>x.r&&x.r.bossGain>.001&&x.c.price>0).map(x=>ENGINE.cost(x.c)/(x.r.bossGain*100));return u.length?Math.min(...u):0};
+const searchText=d=>d.find&&d.want?`${d.find} / ${d.want}`:'';
+
+function plan(){
+  const todo=A.diag.filter(d=>d.gain>.0005),ev=A.diag.filter(d=>d.state==='이벤트'),keep=A.diag.filter(d=>d.gain<=.0005&&d.state!=='이벤트');
+  $('#pane').innerHTML=`<h2>${todo[0]?`${esc(todo[0].slot)}부터 손보면 딜이 가장 많이 늡니다`:'목표 옵션을 모두 채웠습니다'}</h2>
+  <div class="goal">${Object.entries(ENGINE.STAGE).map(([k,g])=>`<button data-goal="${k}" aria-pressed="${A.goal===k}">${g.name}</button>`).join('')}</div>
+  <p>옥션에서 아래 조건으로 검색해 <b>최저가만</b> 적으면, 어디에 메소를 쓰는 것이 싼지 계산합니다.</p>
+  <p class="mute">보스 딜은 그 부위만 목표까지 올렸을 때의 증가량입니다. 새 아이템은 기본 수치, 스타포스, 프악공 완작(1작당 공 4)을 넣고 추옵은 지금 것과 같다고 봅니다. 두 부위 이상 사면 세트 효과가 끊기거나 이어져 합계가 달라지므로 아래 조합 찾기로 확인하세요.</p>
+  <div class="scroll"><table class="plan"><thead><tr><th>부위</th><th>할 일</th><th class="n">보스 딜</th><th>최저가(억)</th><th>판정</th></tr></thead><tbody>
+  ${todo.map(d=>`<tr><td><b>${esc(d.slot)}</b><span class="sub">${esc(d.name)}</span></td><td>${esc((d.todo||[]).join(', ')||d.label)}<span class="sub">${searchText(d)?`${esc(searchText(d))}${d.cap?` / <b>${d.cap}억 이하</b>`:''}${d.wait?`, ${esc(d.wait)}`:''} <button class="text" data-copy="${esc(searchText(d))}">조건 복사</button>`:`목표 ${esc(d.label)}`} <button class="text" data-alt="${esc(d.slot)}">대체 아이템</button></span></td><td class="n gain">${pc(d.gain)}</td><td>${d.cand?`<input class="price" inputmode="decimal" aria-label="${esc(d.slot)} 최저가(억)" data-q="${esc(quickKey(d))}" placeholder="${d.cap?`~${d.cap}`:''}" value="${esc(A.quick[quickKey(d)]||'')}">`:'<span class="mute">-</span>'}</td><td data-v="${esc(d.slot)}"></td></tr>`).join('')}</tbody></table></div>
+  <div class="row"><label for="bud">쓸 수 있는 메소(억)</label><input id="bud" inputmode="decimal" value="${esc(A.budget)}"><button id="calc" class="main">조합 찾기</button></div><div id="combo"></div>
+  <h3>메소를 쓰지 않아도 되는 부위</h3><p>${ev.length?`${ev.map(d=>esc(d.slot)).join(', ')}: 도전자 장비입니다. 아이템 버닝 PLUS 단계를 올리면 방어구가 22성까지 성장합니다.`:'해당 없음'}</p>
+  <p class="mute">그대로 두면 되는 부위: ${keep.map(d=>esc(d.slot)).join(', ')||'없음'}</p>
+  <h3>지금 내 스펙에서 옵션 하나의 값어치</h3><ul class="units">${ENGINE.unitValues(A.B,A.opt.def).map(([n,v])=>`<li>${esc(n)} <b>${pc(v)}</b></li>`).join('')}</ul>`;
+  document.querySelectorAll('[data-alt]').forEach(b=>b.onclick=()=>{A.altSlot=b.dataset.alt;A.tab='alt';app()});
+  const verdict=()=>{const u=unitPrice();todo.forEach(d=>{const c=document.querySelector(`[data-v="${d.slot}"]`),p=d.cand?ENGINE.num(A.quick[quickKey(d)]):0,x=p/(d.gain*100);
+    c.innerHTML=!d.cand?`<span class="mute">${esc(d.how)}</span>`:p?`1%당 ${eok(x)}${x<=u*1.0001?'<span class="sub good">가장 쌈</span>':''}`:u?`<span class="mute">${eok(u*d.gain*100)} 아래면 이득</span>`:`<span class="mute">${esc(d.how)}</span>`})};verdict();
+  document.querySelectorAll('[data-q]').forEach(e=>e.oninput=()=>{if(ENGINE.num(e.value)>0)A.quick[e.dataset.q]=e.value;else delete A.quick[e.dataset.q];cs.set('quick',A.quick);verdict()});
+  $('#calc').onclick=combo;$('#bud').oninput=e=>{A.budget=e.target.value;cs.set('budget',A.budget)};if(A.budget&&all().length)combo();
+  document.querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{A.opt.goal=b.dataset.goal;cs.set('opt',A.opt);rebuild();app()});
+  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='복사됨'}catch{b.textContent=b.dataset.copy}});
+}
+const per=v=>(v*100).toFixed(1)+'%';
+function order(){
+  const hx=HX(),bud=ENGINE.num(A.budget),frag=A.opt.frag||540;
+  const rows=ENGINE.specOrder(A.B,A.raw,{def:A.opt.def,hexa:hx,frag,price:A.prices,budget:bud||100,strict:bud>0,limit:Math.max(200,(bud||100)*1.6),cands:all()});
+  const base=ENGINE.BOSS.filter(b=>A.B.S.level>=b.lv).map(b=>[b,rate(b).r]);let prev=1,cut=false;
+  const arc=(A.raw.symbol?.symbol||[]).filter(s=>/아케인/.test(s.symbol_name)&&+s.symbol_level<20).map(s=>String(s.symbol_name).replace(/^.*:\s*/,''));
+  const head=rows[0]?`${esc(rows[0].name)}${rows[0].from!=null?` ${rows[0].from}→${rows[0].to}`:''}부터가 가장 쌉니다`:'지금 살 만한 것이 없습니다';
+  $('#pane').innerHTML=`<h2>${head}</h2><p>장비 구매, 스타포스, 심볼, 6차 스킬을 <b>100억당 보스 딜</b>로 한 줄에 세웠습니다. 위에서부터 하나씩 적용하며 매번 다시 계산했으니 순서대로 하시면 됩니다. 예산을 적으면 그 안에서 딜이 가장 많이 오르는 조합을 고릅니다.</p>
+  <div class="row"><label for="bud3">예산(억)</label><input id="bud3" inputmode="decimal" value="${esc(A.budget)}"><label for="frag">솔 에르다 조각 1개(만 메소)</label><input id="frag" inputmode="decimal" value="${frag}"><button class="main" id="reorder">다시 계산</button>${Object.keys(A.prices).length?'<button class="text" id="noprice">고친 가격 지우기</button>':''}</div>
+  ${!hx?`<p class="bad">${A.B.S.clsName==='미하일'?"6차 스킬 레벨을 받지 못해 빠졌습니다. '6차 스킬' 탭에 레벨을 적으면 함께 비교합니다.":'6차 스킬은 미하일만 계산합니다.'}</p>`:''}
+  <div class="scroll"><table class="plan"><thead><tr><th>할 일</th><th class="n">비용(억)</th><th class="n">보스 딜</th><th class="n">100억당</th><th class="n">누적</th></tr></thead><tbody>${rows.map(r=>{
+    const opened=base.filter(([b,x])=>x*prev<1&&x*(1+r.total)>=1).map(([b])=>b.id);prev=1+r.total;let line='';if(bud&&!cut&&r.over){cut=true;line=`<tr class="cutline"><td colspan="5">예산 ${eok(bud)}은 여기까지입니다. 아래는 메소가 더 생기면 볼 차례입니다</td></tr>`}
+    const sub=[r.kind,r.text,r.frag?`조각 ${r.frag.toLocaleString()}개`:'',r.boom>.005?`평균 ${r.boom.toFixed(2)}번 터짐(예비 아이템 값 별도)`:'',r.short||'',r.wait?`${r.wait} 사는 편이 쌈`:'',r.rough?'상승폭 어림':'',r.note||''].filter(Boolean).map(esc).join(', ');
+    return `${line}<tr${cut?' class="over"':''}><td><b>${esc(r.name)}</b>${r.from!=null?` ${r.from}→${r.to}`:''}<span class="sub">${sub}</span>${opened.length?`<span class="sub good">여기까지 하면 ${opened.map(esc).join(', ')} 솔로 컷</span>`:''}</td><td class="n">${r.id&&!r.mine?`<input class="price" data-p="${esc(r.id)}" inputmode="decimal" aria-label="${esc(r.name)} 가격" value="${+r.cost.toFixed(2)}">`:eok(r.cost)}</td><td class="n gain">${pc(r.gain)}</td><td class="n">${per(r.per100)}</td><td class="n">${eok(r.cum)}<span class="sub">${pc(r.total)}</span></td></tr>`}).join('')}</tbody></table></div>
+  <h3>표를 읽을 때</h3><ul class="notes"><li>구매 가격은 2026년 12월 19~26일 시세입니다. 18성 장신구는 개막 뒤 시즌 전의 1.5~2배로 올라 있습니다. 옥션에서 본 최저가로 칸을 고치면 순서가 다시 바뀝니다.</li><li>100억당은 그 항목의 상승폭을 100억어치로 늘려 본 값입니다. 항목끼리 견줄 때만 쓰세요.</li><li>스타포스는 파괴방지 없이 올리는 평균 비용입니다. 17→18성은 계산 사이트에 따라 이보다 2할쯤 비싸게 잡기도 합니다.</li><li>6차 강화에는 조각 말고 솔 에르다도 듭니다. 솔 에르다는 살 수 없어 비용에서 뺐습니다.</li><li>잠재능력과 에디셔널을 직접 돌리는 비용은 넣지 않았습니다. 해방 무기와 도전자 방어구도 메소로 사는 것이 아니라 뺐습니다.</li>${arc.length?`<li>아케인심볼이 만렙이 아닌 지역이 있습니다: ${arc.map(esc).join(', ')}. 검은 마법사는 아케인포스가 1,320 아래면 딜이 깎입니다.</li>`:''}</ul>`;
+  const go=()=>{A.budget=$('#bud3').value;cs.set('budget',A.budget);A.opt.frag=ENGINE.num($('#frag').value)||540;cs.set('opt',A.opt);order()};
+  $('#reorder').onclick=go;$('#bud3').onchange=go;$('#frag').onchange=go;
+  document.querySelectorAll('[data-p]').forEach(e=>e.onchange=()=>{const v=ENGINE.num(e.value);if(v>0)A.prices[e.dataset.p]=v;else delete A.prices[e.dataset.p];cs.set('prices',A.prices);const y=scrollY;order();scrollTo(0,y)});
+  if($('#noprice'))$('#noprice').onclick=()=>{A.prices={};cs.del('prices');order()};
+}
+function hexa(){
+  if(A.B.S.clsName!=='미하일'){$('#pane').innerHTML='<h2>6차 스킬은 미하일만 계산합니다</h2><p class="mute">다른 직업은 스킬별 딜 비중 자료를 넣지 않았습니다.</p>';return}
+  const E=ENGINE,lv=E.hexaLevels(A.raw,A.hexaFix),nx=E.hexaNext(lv),frag=(A.opt.frag||540)/1e4,by=Object.fromEntries(nx.map(n=>[n.core.id,n])),z=Object.fromEntries(E.HEXA.map(c=>[c.id,0])),p=E.hexaPower(lv);
+  const list=E.HEXA.slice().sort((a,b)=>{const x=by[a.id],y=by[b.id];return (y?y.gain/y.frag:0)-(x?x.gain/x.frag:0)});
+  $('#pane').innerHTML=`<h2>${nx[0]?`다음은 ${esc(nx[0].core.name)} ${nx[0].from}→${nx[0].to}입니다`:'모든 코어가 만렙입니다'}</h2>
+  <p>지금까지 찍은 6차 스킬이 보스 딜을 <b class="gain">${pc(p-1)}</b> 올리고 있습니다. 여기에 쓴 조각은 솔 야누스를 빼고 ${E.fragUsed(lv).toLocaleString()}개입니다.</p>
+  ${A.raw.hexa?.character_hexa_core_equipment?.length?'':'<p class="bad">6차 정보를 받지 못했습니다. 아래 레벨 칸에 직접 적어 주세요.</p>'}
+  <div class="scroll"><table class="plan"><thead><tr><th>코어</th><th>레벨</th><th>다음 구간</th><th class="n">조각</th><th class="n">메소</th><th class="n">보스 딜</th><th class="n">조각 100개당</th></tr></thead><tbody>${list.map(c=>{const n=by[c.id];return`<tr><td><b>${esc(c.name)}</b>${c.rough?'<span class="sub">상승폭 어림</span>':''}</td><td><input class="price lv" data-hx="${esc(c.id)}" inputmode="numeric" aria-label="${esc(c.name)} 레벨" value="${lv[c.id]}"></td><td>${n?`${n.from}→${n.to}`:'만렙'}</td><td class="n">${n?n.frag.toLocaleString():''}</td><td class="n">${n?eok(n.frag*frag):''}</td><td class="n gain">${n?pc(n.gain):''}</td><td class="n">${n?pc(n.gain/n.frag*100):''}</td></tr>`}).join('')}</tbody></table></div>
+  ${Object.keys(A.hexaFix).length?'<button class="text" id="hxreset">고친 레벨 되돌리기</button>':''}
+  <h3>계산 방식</h3><ul class="notes"><li>코어마다 보스전에서 차지하는 딜 비중에 레벨별 데미지를 곱했습니다. 비중은 메이플스캐너 미하일 강화 순서(2026-12-28)의 단계별 상승폭에서 되짚었습니다.</li><li>'상승폭 어림'은 만렙까지의 총합만 공개돼 레벨마다 고르게 나눈 코어입니다. 듀란달처럼 10, 20, 30레벨에 효과가 몰린 코어는 실제와 차이가 있습니다.</li><li>다음 구간은 조각당 상승폭이 가장 큰 도착 레벨입니다. 9→10처럼 비싼 칸은 그 뒤 레벨까지 묶어서 봅니다.</li><li>쿨타임 감소, 시드링, 극딜 숙련도는 넣지 않았습니다.</li></ul>`;
+  document.querySelectorAll('[data-hx]').forEach(e=>e.onchange=()=>{A.hexaFix[e.dataset.hx]=Math.max(0,Math.min(30,Math.round(E.num(e.value))));cs.set('hexa',A.hexaFix);const y=scrollY;hexa();scrollTo(0,y)});
+  if($('#hxreset'))$('#hxreset').onclick=()=>{A.hexaFix={};cs.del('hexa');hexa()};
+}
+function alt(){
+  const u=unitPrice(),bud=ENGINE.num(A.budget),rows=ENGINE.alternatives(A.B,A.opt.def),only=A.altIn&&bud>0,G={};rows.forEach(r=>{if(only&&!(r.price&&r.price<=bud))return;(G[r.slot]=G[r.slot]||[]).push(r)});
+  const cheap=Math.min(...rows.filter(r=>r.price&&r.gain>.0005).map(r=>r.price/r.gain));
+  const order=Object.entries(G).sort((a,b)=>Math.max(...b[1].map(r=>r.gain))-Math.max(...a[1].map(r=>r.gain)));
+  $('#pane').innerHTML=`<h2>부위별 대체 아이템</h2><p>지금 아이템 자리에 넣을 수 있는 같은 급과 상위 아이템입니다. 세트가 깨지는 손해까지 넣어 계산했습니다.</p>
+  <p class="mute">참고가는 2026년 12월 19~26일 시세이고, 시즌 중이라 지금은 더 비쌀 수 있습니다. 칠흑은 두 개 이상 맞춰야 세트 효과가 붙으니, 목록에 넣고 조합 찾기로 함께 비교하세요.</p>
+  <div class="row"><label style="display:flex;gap:6px;align-items:center;margin:0 12px 0 0"><input type="checkbox" id="altin" style="width:auto;min-height:0" ${A.altIn?'checked':''}>예산 안의 아이템만 보기</label><label for="bud2">예산(억)</label><input id="bud2" class="price" inputmode="decimal" value="${esc(A.budget)}"></div>
+  ${order.map(([slot,rs])=>{const top=rs.filter(r=>r.price&&r.gain>.0005&&r.price/r.gain<=cheap*3).sort((a,b)=>a.price/a.gain-b.price/b.gain)[0];return `<h3 id="alt-${esc(slot)}">${esc(slot)}</h3><p class="mute">지금: ${[...new Set(rs.map(r=>r.from+(r.fromStar?` ${r.fromStar}성`:'')))].map(esc).join(', ')}</p><div class="scroll"><table class="plan"><thead><tr><th>대체 아이템</th><th class="n">보스 딜</th><th class="n">참고가</th><th class="n">1%당</th><th></th></tr></thead><tbody>${rs.map(r=>`<tr><td><b>${esc(r.name)}</b>${r.star?` ${r.star}성`:''} <span class="mute">${esc(r.tier)}</span>${r===top?' <span class="good">가성비</span>':''}<span class="sub">${esc(r.spec)}${rs.some(x=>x.seat!==r.seat)||r.seat!==slot?` / ${esc(r.seat)} 자리`:''}</span>${r.sets.length?`<span class="sub">${esc(r.sets.join(', '))}</span>`:''}${r.note?`<span class="sub">${esc(r.note)}</span>`:''}</td><td class="n ${r.gain>.0005?'gain':'bad'}">${pc(r.gain)}</td><td class="n">${r.price?eok(r.price):'-'}</td><td class="n">${r.gain<=.0005?'지금보다 약함':r.price?eok(r.price/(r.gain*100)):'-'}</td><td class="n">${r.price&&r.gain>.0005?`<button class="text" data-add="${rows.indexOf(r)}">목록에 넣기</button>`:''}</td></tr>`).join('')}</tbody></table></div>`}).join('')||'<p>이 예산 안에 드는 대체 아이템이 없습니다.</p>'}`;
+  $('#altin').onchange=e=>{A.altIn=e.target.checked;alt()};$('#bud2').onchange=e=>{A.budget=e.target.value;cs.set('budget',A.budget);alt()};
+  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{A.cands.push({...rows[+b.dataset.add].cand});cs.set('cands',A.cands);b.textContent='넣었습니다';b.disabled=true});
+  if(A.altSlot){const s=/^(반지|펜던트)/.exec(A.altSlot)?.[1]||A.altSlot,h=document.getElementById('alt-'+s);A.altSlot=null;if(h)h.scrollIntoView({block:'start'})}
+}
+const SLOTS=['얼굴장식','눈장식','귀고리','반지','펜던트','벨트','포켓 아이템','기계 심장','엠블렘','보조무기','무기','뱃지','모자','상의','하의','신발','장갑','망토','어깨장식'];
+const blank=()=>({name:'',slot:'귀고리',star:'',price:'',main:'',sub:'',atk:'',mainPct:'',atkPct:'',boss:'',dmg:'',ied:'',cd:'',otherWorld:false});
+function toCand(f){const n=ENGINE.num,d=ENGINE.zero();for(const k of['main','sub','atk','mainPct','atkPct','boss','dmg','cd'])d[k]=n(f[k]);String(f.ied||'').split(/[,\s]+/).map(n).filter(Boolean).forEach(x=>d.ied.push(x));return{name:f.name.trim()||'이름 없는 매물',slot:f.slot,star:n(f.star),price:n(f.price),otherWorld:!!f.otherWorld,delta:d}}
+function shop(){
+  const f=A.form||(A.form=blank()),m=A.B.S.cls.main,s=A.B.S.cls.sub.join('+'),k=A.B.S.cls.atk;
+  const F=(id,l,c='')=>`<label class="${c}">${l}<input data-f="${id}" value="${esc(f[id])}" ${id==='name'?'':'inputmode="decimal"'}></label>`;
+  $('#pane').innerHTML=`<h2>매물을 넣으면 내 캐릭터 기준으로 비교합니다</h2><p class="mute">메이플 옥션은 공식 API가 없어 자동으로 가져올 수 없습니다. 최저가만 볼 때는 '무엇부터' 탭이 빠르고, 특정 매물을 정확히 따질 때 여기에 넣습니다. 여러 매물을 이어서 붙여넣어도 됩니다.</p>
+  <div class="two"><div><label for="paste">복사한 매물 설명</label><textarea id="paste" placeholder="에스텔라 이어링&#10;스타포스 18&#10;STR +138&#10;공격력 +38&#10;STR +9%&#10;STR +9%&#10;14억 5,000만 메소"></textarea><div class="row"><button id="read">읽어서 채우기</button><span id="readmsg" class="mute"></span></div></div>
+  <form id="cand"><div class="fields">${F('name','아이템 이름','w2')}<label>부위<select data-f="slot">${SLOTS.map(x=>`<option${x===f.slot?' selected':''}>${x}</option>`).join('')}</select></label>${F('price','가격(억 메소)')}
+  ${F('main',m)}${F('sub',s)}${F('atk',k)}${F('star','스타포스')}${F('mainPct',`${m}·올스탯 % 합`)}${F('atkPct',k+' % 합')}${F('boss','보스 데미지 %')}${F('dmg','데미지 %')}${F('ied','방어율 무시 %')}${F('cd','크리티컬 데미지 %')}<label class="check w2" style="margin:22px 0 0"><input type="checkbox" data-f="otherWorld" ${f.otherWorld?'checked':''}>다른 월드 매물(10% 추가)</label></div>
+  <div class="preview" id="pv"></div><div class="row"><button class="main">비교 목록에 추가</button><button type="button" class="text" id="clr">칸 비우기</button></div></form></div>
+  <h3>비교 목록</h3><div id="list"></div><h3>예산 안에서 고르기</h3><div class="row"><label for="bud">쓸 수 있는 메소(억)</label><input id="bud" inputmode="decimal" value="${esc(A.budget)}"><button id="calc">조합 찾기</button></div><div id="combo"></div>`;
+  const pv=()=>{const c=toCand(f),r=ENGINE.bestPlace(A.B,c,A.opt.def),has=JSON.stringify(c.delta)!==JSON.stringify(ENGINE.zero());const inf=ENGINE.itemInfo(c.name),mx=inf?ENGINE.maxStar(inf.lv):30;$('#pv').innerHTML=c.star>mx?`<span class="bad">${esc(inf.name)}은(는) ${inf.lv}제라 최대 ${mx}성입니다. 스타포스를 확인하세요.</span>`:!has?'<span class="mute">옵션을 넣으면 예상 변화가 여기에 나옵니다.</span>':!r?'<span class="bad">같은 고유 장신구를 이미 끼고 있어 함께 착용할 수 없습니다.</span>':`${esc(r.slot)}와 바꾸면 보스 딜 <b class="${r.bossGain>0?'gain':'bad'}">${pc(r.bossGain)}</b>, 전투력 ${pc(r.cpGain)}${r.sets.length?`<span class="sub">세트 변화: ${esc(r.sets.join(', '))}</span>`:''}${r.notes.map(n=>`<span class="sub bad">${esc(n)}</span>`).join('')}`};
+  document.querySelectorAll('[data-f]').forEach(e=>e.oninput=()=>{f[e.dataset.f]=e.type==='checkbox'?e.checked:e.value;pv()});pv();
+  $('#read').onclick=()=>{const many=ENGINE.parseListings($('#paste').value,A.B.S.cls,A.B.S.level);
+    if(many.length>1){many.forEach(p=>A.cands.push({name:p.name,slot:p.slot,star:p.star,price:p.price,otherWorld:p.otherWorld,delta:p.delta}));cs.set('cands',A.cands);shop();const z=many.filter(p=>!p.price).length;$('#readmsg').textContent=`매물 ${many.length}건을 목록에 넣었습니다.${z?` ${z}건은 가격을 읽지 못했습니다.`:''}`;return}
+    const p=ENGINE.parseListing($('#paste').value,A.B.S.cls,A.B.S.level),d=p.delta,v=x=>x||'';if(!p.read.length){$('#readmsg').textContent='읽을 수 있는 옵션이 없습니다. 오른쪽 칸에 직접 적으세요.';return}
+    A.form={name:p.name,slot:p.slot||f.slot,star:v(p.star),price:v(p.price),main:v(d.main),sub:v(d.sub),atk:v(d.atk),mainPct:v(d.mainPct),atkPct:v(d.atkPct),boss:v(d.boss),dmg:v(d.dmg),ied:d.ied.join(', '),cd:v(d.cd),otherWorld:p.otherWorld};const t=$('#paste').value;shop();$('#paste').value=t;$('#readmsg').textContent=`옵션 ${p.read.length}줄을 읽었습니다. ${!p.slot?'부위를 골라 주세요. ':''}${!p.price?'가격을 적어 주세요.':''}`};
+  $('#cand').onsubmit=e=>{e.preventDefault();const c=toCand(f);A.cands.push(c);cs.set('cands',A.cands);A.form=blank();shop()};
+  $('#clr').onclick=()=>{A.form=blank();shop()};
+  list();$('#calc').onclick=combo;$('#bud').oninput=e=>{A.budget=e.target.value;cs.set('budget',A.budget)};if(A.budget&&all().length)combo();
+}
+function list(){
+  if(!all().length){$('#list').innerHTML='<p class="mute">아직 넣은 매물이 없습니다.</p>';return}
+  const rs=results().map((x,i)=>({...x,i,u:x.r&&x.r.bossGain>.0005&&x.c.price>0?ENGINE.cost(x.c)/(x.r.bossGain*100):Infinity})).sort((a,b)=>a.u-b.u);
+  $('#list').innerHTML=`<div class="scroll"><table><thead><tr><th>매물</th><th>바꿀 칸</th><th class="n">가격</th><th class="n">보스 딜</th><th class="n">전투력</th><th class="n">1%당 메소</th><th></th></tr></thead><tbody>${rs.map((x,n)=>`<tr><td><b>${esc(x.c.name)}</b>${x.c.star?` ${x.c.star}성`:''}${x.c.quick?' <span class="mute">최저가 입력</span>':''}${n===0&&x.u<Infinity?' <span class="good">가성비 1위</span>':''}${x.r?.sets.length?`<span class="sub">${esc(x.r.sets.join(', '))}</span>`:''}</td><td>${x.r?esc(x.r.slot):'착용 불가'}</td><td class="n">${x.c.price?eok(ENGINE.cost(x.c)):'-'}</td><td class="n ${x.r?.bossGain>0?'gain':'bad'}">${x.r?pc(x.r.bossGain):'-'}</td><td class="n">${x.r?pc(x.r.cpGain):'-'}</td><td class="n">${x.u<Infinity?eok(x.u):'지금보다 약함'}</td><td class="n"><button class="text" data-del="${x.i}">삭제</button></td></tr>`).join('')}</tbody></table></div>`;
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const i=+b.dataset.del,q=all()[i]?.quick;if(q){delete A.quick[q];cs.set('quick',A.quick)}else{A.cands.splice(i,1);cs.set('cands',A.cands)}shop()});
+}
+function combo(){
+  const bud=ENGINE.num(A.budget);if(!bud||!all().length){$('#combo').innerHTML='<p class="mute">최저가나 매물, 그리고 예산을 넣으세요.</p>';return}
+  const c=ENGINE.bestCombo(A.B,all(),bud,A.opt.def),e=Object.entries(c.placed);
+  if(!e.length){$('#combo').innerHTML='<p>이 예산으로는 지금보다 나아지는 매물이 없습니다. 메소를 모으거나 다른 매물을 넣어 보세요.</p>';return}
+  const after=A.B.cp*(1+c.r.cpGain),newB=ENGINE.BOSS.filter(b=>{const r=rate(b).r;return r<1&&r*(1+c.r.bossGain)>=1&&A.B.S.level>=b.lv});
+  $('#combo').innerHTML=`<p>${eok(c.price)}을 써서 보스 딜이 <b class="gain">${pc(c.gain)}</b> 늘고 전투력은 ${cpText(after)}이 됩니다.${newB.length?` ${newB.map(b=>esc(b.id)).join(', ')} 컷에 들어갑니다.`:''}</p><ul>${e.map(([s,x])=>`<li>${esc(s)}: ${esc(x.name)}${x.star?` ${x.star}성`:''} (${eok(ENGINE.cost(x))})</li>`).join('')}</ul>${c.thrifty?`<p><b class="good">아끼는 선택</b>: ${eok(c.thrifty.price)}만 써도 ${pc(c.thrifty.gain)}입니다. ${Object.entries(c.thrifty.placed).map(([s,x])=>`${esc(s)} ${esc(x.name)}`).join(', ')}</p>`:''}${c.r.sets.length?`<p class="mute">세트 변화: ${esc(c.r.sets.join(', '))}</p>`:''}`;
+}
+function doneAll(){const s=new Set();for(const b of ENGINE.BOSS)if(ENGINE.BOSS.some(x=>x.name===b.name&&A.done.has(x.id)&&ENGINE.ORDER[x.diff]>=ENGINE.ORDER[b.diff]))s.add(b.id);return s}
+function boss(){
+  const E=ENGINE,cp=A.B.cp,k=adj(),L=A.B.S.level,ch=/챌린저스/.test(A.raw.basic.world_name),done=doneAll(),lp=E.levelPoints(L,+A.raw.basic.character_exp_rate||0),bp=E.BOSS.filter(b=>done.has(b.id)).reduce((a,b)=>a+b.pts,0),pts=lp+bp,{cur,next}=E.tierOf(pts,done);
+  const wk=new Set((A.raw.scheduler?.boss_contents||[]).filter(b=>String(b.complete_flag)==='true').map(b=>`${b.difficulty} ${b.content_name}`)),wc=A.raw.scheduler;
+  let way=[];if(next){const need=new Set(done);let p=pts;const plan=E.BOSS.filter(b=>!done.has(b.id)&&L>=b.lv).sort((a,b)=>a.cut-b.cut);const pick=b=>{for(const x of E.BOSS)if(x.name===b.name&&E.ORDER[x.diff]<=E.ORDER[b.diff]&&!need.has(x.id)){need.add(x.id);p+=x.pts}};const h=next[2]&&E.BOSS.find(b=>b.id===next[2]);if(h&&!need.has(h.id)){pick(h);way.push(h)}for(const b of plan){if(p>=next[1])break;if(!need.has(b.id)){pick(b);way.push(b)}}way=way.filter(b=>!way.some(x=>x!==b&&x.name===b.name&&E.ORDER[x.diff]>E.ORDER[b.diff]));A.short=p<next[1]?next[1]-p:0}
+  const bf=E.buffRate(A.B.S,buffSet(),A.opt.noble||0,A.opt.def),hx=HX(),pt=A.opt.party||1,on=buffSet(),FC=E.forces(A.raw);
+  const row=b=>{const x=rate(b,bf),r=x.r,why=[];if(x.level<.995)why.push(`레벨 차이 ×${x.level.toFixed(2)}`);if(x.ied<.995)why.push(`방어율 무시 부족 ×${x.ied.toFixed(2)}`);if(Math.abs(x.force-1)>.005)why.push(`${x.kind==='arc'?'아케인':'어센틱'}포스 ${x.have}/${x.needForce} ×${x.force.toFixed(2)}`);
+    const st=L<b.lv?`<span class="mute">${b.lv}레벨부터</span>`:r>=1.2?'<span class="good">여유 있음</span>':r>=1?'<span class="good">도전 가능</span>':r>=.85?`조금 부족, 딜 +${((1/r-1)*100).toFixed(0)}% 필요`:x.force<.5?'<span class="mute">포스부터 채워야 함</span>':`<span class="mute">딜 +${((1/r-1)*100).toFixed(0)}% 필요</span>`;
+    return`<tr><td><label class="check" style="margin:0"><input type="checkbox" data-boss="${esc(b.id)}" ${done.has(b.id)?'checked':''}><span>${esc(b.id)}${wk.has(b.id)?' <span class="good">이번 주 처치</span>':''}</span></label></td><td class="n">${b.pts.toLocaleString()}</td><td class="n">${cpText(b.cut*k*1e8)}${b.est?'<span class="sub">추정</span>':''}</td><td class="n"><b>${(r*100).toFixed(0)}%</b></td><td>${st}${why.length?`<span class="sub">${why.join(', ')}</span>`:''}</td></tr>`};
+  $('#pane').innerHTML=`${ch?`<h2>${cur?`${cur[0]}, `:''}${pts.toLocaleString()}점</h2><p class="mute">레벨 ${lp.toLocaleString()}점과 아래에서 체크한 1인 격파 ${bp.toLocaleString()}점을 더한 값입니다.</p>
+  ${next?`<div class="bar"><i style="width:${Math.min(100,pts/next[1]*100)}%"></i></div><p>${next[0]}까지 ${Math.max(0,next[1]-pts).toLocaleString()}점${next[2]&&!done.has(next[2])?`과 ${next[2]} 격파가`:'이'} 필요합니다. ${way.length?`전투력 컷이 낮은 순서로 고르면 ${way.map(b=>esc(b.id)).join(', ')}입니다.`:''}${A.short?` 지금 레벨에서 갈 수 있는 보스로는 ${A.short.toLocaleString()}점이 모자라 레벨업이 필요합니다.`:''}</p>`:'<p>모든 티어 조건을 채웠습니다.</p>'}`:'<h2>보스별 전투력 컷</h2>'}
+  ${wc?.weekly_boss_clear_count!=null?`<p>이번 주 주간 보스 ${wc.weekly_boss_clear_count}/${wc.weekly_boss_clear_limit_count}마리 처치</p>`:''}
+  <h3>보스에 들어갈 때 쓰는 도핑과 버프</h3><div class="buffs">${E.BUFFS.map(x=>`<label class="check"><input type="checkbox" data-buff="${x.id}" ${on.has(x.id)?'checked':''}><span>${esc(x.name)} <span class="mute">${esc(x.eff)}</span></span></label>`).join('')}
+  <label class="check"><span>길드 노블(보공, 뎀, 크뎀, 방무 각)</span><input class="price" id="noble" inputmode="numeric" value="${A.opt.noble||0}" style="width:64px"><span>%</span></label>
+  <label class="check"><span>인원</span><select id="party" style="width:auto">${[1,2,3].map(n=>`<option value="${n}"${n===pt?' selected':''}>${n===1?'솔로':`나와 같은 스펙 ${n}명`}</option>`).join('')}</select></label></div>
+  <p>고른 도핑은 기본 도핑만 썼을 때의 <b>×${bf.toFixed(2)}</b>입니다.${hx?` 6차 스킬은 컷 기준의 ×${(E.hexaPower(hx)/E.hexaRef(A.opt.refFrag||2000)).toFixed(2)}입니다.`:' 6차 정보가 없어 스킬 차이는 넣지 못했습니다.'}${pt>1?' 챌린저스 점수는 1인 격파만 인정됩니다.':''}</p>
+  <p class="mute">배율 100%가 솔로 컷입니다. 필요 전투력은 공략 글의 솔로 컷에 직업 보정 ${k}배를 곱했고, 그 컷은 처음부터 체크된 네 가지 도핑을 쓰고 노블은 없으며 보스보다 5레벨 높고 방어율 무시 95%와 요구 포스를 채운 상태로 봅니다. '추정'은 비슷한 보스로 어림한 값입니다.</p>
+  <div class="scroll"><table><thead><tr><th>1인 격파</th><th class="n">점수</th><th class="n">필요 전투력</th><th class="n">배율</th><th>지금 상태</th></tr></thead><tbody>${E.BOSS.slice().sort((a,b)=>a.cut-b.cut).map(row).join('')}</tbody></table></div>`;
+  const keep=()=>{cs.set('opt',A.opt);const y=scrollY;boss();scrollTo(0,y)};document.querySelectorAll('[data-buff]').forEach(e=>e.onchange=()=>{const s=buffSet();e.checked?s.add(e.dataset.buff):s.delete(e.dataset.buff);A.opt.buffs=[...s];keep()});$('#noble').onchange=e=>{A.opt.noble=Math.max(0,Math.min(45,E.num(e.target.value)));keep()};$('#party').onchange=e=>{A.opt.party=+e.target.value;keep()};
+  document.querySelectorAll('[data-boss]').forEach(e=>e.onchange=()=>{const b=E.BOSS.find(x=>x.id===e.dataset.boss);if(e.checked)A.done.add(b.id);else E.BOSS.filter(x=>x.name===b.name&&E.ORDER[x.diff]>=E.ORDER[b.diff]).forEach(x=>A.done.delete(x.id));cs.set('done',[...A.done]);const y=scrollY;boss();scrollTo(0,y)});
+}
+function calib(){
+  const {S,parts,flats,cp}=A.B,p=ENGINE.power(S,A.opt.def),m=S.cls.main,k=S.cls.atk,off=cp?p.cp/cp-1:0;
+  const I=(id,l,v)=>`<label>${l}<input data-x="${id}" inputmode="decimal" value="${v}"></label>`;
+  $('#pane').innerHTML=`<h2>계산 근거와 보정</h2><p class="mute">API는 최종 스탯만 알려 주기 때문에 %와 고정 수치를 장비, 심볼, 하이퍼스탯에서 거꾸로 나눴습니다. 게임 안 스탯 상세와 다르면 아래 값을 고치세요.</p>
+  <p>계산식으로 다시 구한 전투력은 ${cpText(p.cp)}이고 게임 표시값은 ${cpText(cp)}입니다(차이 ${pc(off)}). 무기 종류와 제네시스 보정 때문에 차이가 날 수 있으며, 매물 비교는 변화율만 쓰므로 영향이 작습니다.</p>
+  ${S.cls.known?'':`<p class="bad">${esc(A.raw.basic.character_class)}은 직업 패시브 수치를 아직 넣지 않았습니다. 게임 안 스탯 상세를 보고 ${m} %와 ${k} % 합계를 고쳐야 정확합니다.</p>`}
+  <div class="two"><div><h3>${m} %</h3><table>${parts.map(x=>`<tr><td>${esc(x[0])}</td><td class="n">${x[1]}%</td></tr>`).join('')}<tr><td><b>합계</b></td><td class="n"><b>${S.mainPct}%</b></td></tr></table><h3>% 미적용 ${m}</h3><table>${flats.map(x=>`<tr><td>${esc(x[0])}</td><td class="n">${x[1].toLocaleString()}</td></tr>`).join('')||'<tr><td>없음</td></tr>'}</table></div>
+  <form id="fx"><h3>직접 고치기</h3><div class="fields" style="grid-template-columns:1fr 1fr">${I('mainPct',m+' % 합계',S.mainPct)}${I('mainFlat','% 미적용 '+m,S.mainFlat)}${I('atkPct',k+' % 합계',S.atkPct)}${I('def','보스 방어율 %',A.opt.def)}${I('adj','보스 컷 직업 보정(배)',adj())}${I('refFrag','보스 컷 기준 6차 조각 수',A.opt.refFrag||2000)}</div><div class="row"><button class="main">적용</button><button type="button" id="rs">자동 값으로 되돌리기</button></div></form></div>
+  <h3>불러온 데이터 저장</h3><p class="mute">계산이 게임과 다를 때 원인을 찾는 파일입니다. 닉네임과 장비, 스탯이 들어 있고 API 키는 들어 있지 않습니다.</p><button id="dump">데이터 파일 저장</button>`;
+  $('#dump').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(A.raw)],{type:'application/json'}));a.download=`메이플 데이터 ${A.raw.basic.character_name||'캐릭터'}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+  $('#fx').onsubmit=e=>{e.preventDefault();const v={};document.querySelectorAll('[data-x]').forEach(x=>v[x.dataset.x]=ENGINE.num(x.value));A.fix={mainPct:v.mainPct,mainFlat:v.mainFlat,atkPct:v.atkPct};A.opt={...A.opt,def:v.def||380,adj:v.adj||1,refFrag:v.refFrag||2000};if(!A.sample){cs.set('fix',A.fix)}cs.set('opt',A.opt);rebuild();app();say('보정값을 적용했습니다.')};
+  $('#rs').onclick=()=>{A.fix={};A.opt={def:380};cs.del('fix');cs.del('opt');rebuild();app();say('자동 값으로 되돌렸습니다.')};
+}
+$('#nick').value=store.get('nick','');
+$('#load').onsubmit=e=>{e.preventDefault();const n=$('#nick').value.trim();if(!n)return say('닉네임을 입력하세요.',true);load(n)};
+$('#keybtn').onclick=()=>view('setup');
+view('setup');if(A.key&&$('#nick').value)load($('#nick').value);
+</script>
+</body>
+</html>
