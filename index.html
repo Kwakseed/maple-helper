@@ -55,6 +55,7 @@ th,td{padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:24px}
 .fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}.fields label{font-size:13px;color:var(--mute)}.fields .w2{grid-column:span 2}
 .price{width:76px;padding:6px 8px}
+.check input{flex:none}
 .goal{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}.goal button[aria-pressed=true]{background:var(--navy);color:var(--navy-ink)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.row input{width:120px}
 .preview{background:var(--well);padding:10px 12px;border-radius:4px;margin-top:12px;min-height:44px}
@@ -344,7 +345,7 @@ const ENGINE = (() => {
     first: { name: '1차 목표', star: 17, pot: 15, adi: 10, adiText: '1줄', pocket: 90, heart: [8, 15, '페어리 하트 8성'],
       무기: null, 보조무기: [{ atkPct: 9 }, { atkPct: 6 }, '블랙 보조 · 공 9% · 에디 공 6%', null, '카르마 유니크 잠재 주문서와 에디 에픽 주문서'], 엠블렘: [{ atkPct: 9 }, { atkPct: 6 }, '유니크 공 9% · 에디 공 6%'], ring: [15, 10, '{주} 15% · 에디 공 1줄'] },
     /* 100억: 상한가(cap, 억)는 2026-12-19~26 실거래 중앙값과 시즌 개막 뒤 상승분을 보고 잡은 값. 보조무기는 미하일 유효 2줄·에디 공 6~9% 거래(9월 18일~11월 15일 18~29억, 개막 뒤 60~70억)를 보고 30으로 잡음. wait은 저번 시즌 하락 시점을 옮긴 추정. cap이 없는 부위는 1차 목표로 본다 */
-    b100: { name: '100억 목표', star: 18, pot: 15, adi: 21, adiText: '2줄', pocket: 90, heart: [8, 15, '페어리 하트 8성'], wait: { 보조무기: '1월 중순부터', 얼굴장식: '2월 초부터' }, cap: { 보조무기: 30, 얼굴장식: 12, 귀고리: 17, 펜던트2: 18, 눈장식: 13, 벨트: 13 },
+    b100: { name: '예산 목표', star: 18, pot: 15, adi: 21, adiText: '2줄', pocket: 90, heart: [8, 15, '페어리 하트 8성'], wait: { 보조무기: '1월 중순부터', 얼굴장식: '2월 초부터' }, cap: { 보조무기: 30, 얼굴장식: 12, 귀고리: 17, 펜던트2: 18, 눈장식: 13, 벨트: 13 },
       무기: null, 보조무기: [{ boss: 60 }, { atkPct: 6 }, '보공 합산 60% · 에디 공 6%', '보스 데미지 합산 60% 이상(또는 보스 데미지 30% + 공격력 9% 이상) / 에디 공격력 6% 이상'], 엠블렘: [{ atkPct: 9 }, { atkPct: 6 }, '유니크 공 9% · 에디 공 6%'], ring: [15, 10, '{주} 15% · 에디 공 1줄'] },
     gm: { name: '그랜드마스터 목표', star: 18, pot: 15, adi: 21, adiText: '2줄', pocket: 120, heart: [18, 21, '플라즈마 하트 18성'],
       무기: [{ boss: 40, atkPct: 21 }, { atkPct: 12 }, '제네시스 · 유효 3줄 · 에디 공 12%'], 보조무기: [{ boss: 40, atkPct: 21 }, { atkPct: 15 }, '블랙 보조 · 유효 3줄 · 에디 공 15%', null, '무기를 끝낸 뒤 남는 큐브'], 엠블렘: [{ atkPct: 21 }, { atkPct: 6 }, '유효 2줄(공 21%) · 에디 공 6%'], ring: [21, 21, '레전드리 {주} 21% · 에디 공 2줄'] }
@@ -589,14 +590,16 @@ const ENGINE = (() => {
   const fragCost = (type, from, to) => { let s = 0; for (let i = from; i < to; i++) s += FRAG[type][i]; return s; };
   const fragUsed = lv => hexaCores(lv).reduce((a, c) => a + fragCost(c.type, 0, lv[c.id] || 0), 0);
   /* 다음 강화 구간: 10의 배수처럼 비싼 칸이 있어 한 칸씩 보지 않고, 조각당 상승폭이 가장 큰 도착 레벨을 고른다 */
+  const nextMemo = new Map();
   function hexaNext(lv) {
+    const key = lv._j + hexaCores(lv).map(c => lv[c.id] || 0).join(); if (nextMemo.has(key)) return nextMemo.get(key).slice(); if (nextMemo.size > 3000) nextMemo.clear();
     const p0 = hexaPower(lv), out = [];
     for (const c of hexaCores(lv)) {
       const L = lv[c.id] || 0; let best = null;
       for (let t = L + 1; t <= 30; t++) { const frag = fragCost(c.type, L, t), gain = hexaPower({ ...lv, [c.id]: t }) / p0 - 1; if (!best || gain / frag > best.gain / best.frag * 1.0001) best = { core: c, from: L, to: t, frag, gain }; }
       if (best) out.push(best);
     }
-    return out.sort((a, b) => b.gain / b.frag - a.gain / a.frag);
+    out.sort((a, b) => b.gain / b.frag - a.gain / a.frag); nextMemo.set(key, out); return out.slice();
   }
   /* 조각을 n개 썼을 때 가장 효율 좋게 찍은 헥사의 딜. 보스컷 기준으로 쓴다 */
   const refMemo = {};
@@ -683,15 +686,41 @@ const ENGINE = (() => {
     for (const r of first) if (r.over && r.kind === '구매' && r.cost <= o.budget && !tried.has(r.key) && tried.size < 8) { tried.add(r.key); const y = run({ force: r.key }); if (inside(y) > inside(best) * 1.0005) best = y; }
     return best;
   }
+  /* 예산 조언: budget(억) 안에서 보스 딜이 가장 많이 오르는 묶음. 순서대로 하나씩 고르는 방법에, 묶음으로 산 경우를 섞어 더 나은 쪽을 쓴다.
+     같은 칸을 두 번 사는 계획은 앞의 것을 빼고 다시 짠다. wait: 값이 내릴 때까지 기다린다고 보고 STAGE.b100의 상한가로 계산 */
+  function waitPrices(B, def, price = {}) {
+    const o = {}, { cap, wait } = STAGE.b100, want = { 보조무기: SPEC.sub6, 얼굴장식: SPEC.u };
+    for (const a of alternatives(B, def)) if (wait[a.slot] && a.spec === want[a.slot].text.replace('{주}', B.S.cls.main)) { const id = `buy|${a.slot}|${a.name}|${a.star}|${a.spec}`, now = price[id] != null ? num(price[id]) : a.price; if (now > cap[a.slot]) o[id] = cap[a.slot]; }
+    return o;
+  }
+  function budgetPlan(B, raw, o) {
+    const def = o.def || 380, price = o.wait ? { ...o.price, ...waitPrices(B, def, o.price) } : o.price || {}, base = { ...o, def, price, strict: true, tail: 6, limit: 1e6 };
+    const sum = rows => rows.reduce((a, r) => r.over ? a : { gain: a.gain * (1 + r.gain), cost: a.cost + r.cost }, { gain: 1, cost: 0 }), better = (x, y) => { const a = sum(x), b = sum(y); return a.gain > b.gain * 1.0005 || a.gain > b.gain * .9995 && a.cost < b.cost - .01; };
+    const pool = alternatives(B, def).map(a => { const id = `buy|${a.slot}|${a.name}|${a.star}|${a.spec}`; return { ...a.cand, price: price[id] != null ? num(price[id]) : a.price, id }; }).concat((o.cands || []).map((c, i) => ({ ...c, id: `mine|${i}|${c.name}` }))).filter(c => cost(c) > 0);
+    const clean = x => { let rows = orderRun(B, raw, { ...base, ...x }), skip = new Set(x.skip || []);
+      for (let n = 0; n < 6; n++) { const inn = rows.filter(r => !r.over && r.kind === '구매'), dup = inn.filter((r, i) => inn.some((q, j) => j > i && q.slot === r.slot)); if (!dup.length) break; dup.forEach(r => skip.add(r.id)); const y = orderRun(B, raw, { ...base, ...x, skip }); if (better(rows, y)) break; rows = y; }
+      return rows; };
+    let best = clean({});
+    const tried = new Set(), test = ids => { const k = ids.slice().sort().join('+'); if (!ids.length || tried.has(k)) return; tried.add(k); const y = clean({ force: ids }); if (better(y, best)) best = y; };
+    best.filter(r => r.over && r.kind === '구매' && r.cost <= o.budget).slice(0, 4).forEach(r => test([r.id]));
+    for (const f of [1, .8, .6]) { const c = bestCombo(B, pool, o.budget * f, def, 60); test(Object.values(c.placed).map(x => x.id)); }
+    if (o.seed) test(o.seed);
+    /* 같은 항목의 단계는 한 줄로 합친다 */
+    const rows = [], next = []; let g = 1, spent = 0; const slot = {};
+    for (const r of best) { const L = r.over ? next : rows, m = r.kind !== '구매' && L.find(x => x.key === r.key && x.to === r.from);
+      if (m) { m.to = r.to; m.cost += r.cost; m.gain = (1 + m.gain) * (1 + r.gain) - 1; if (r.frag) m.frag += r.frag; if (r.boom) m.boom = (m.boom || 0) + r.boom; m.id = null; } else L.push({ ...r }); }
+    for (const r of rows) { spent += r.cost; g *= 1 + r.gain; r.cum = spent; r.total = g - 1; if (r.slot) slot[r.slot] = (1 + (slot[r.slot] || 0)) * (1 + r.gain) - 1; }
+    return { rows, next, spent, left: o.budget - spent, gain: g - 1, slot };
+  }
   function orderRun(B, raw, o) {
     const def = o.def || 380, price = o.price || {}, fragEok = (o.frag || 540) / 1e4, noStar = o.noStar || new Set(), limit = o.limit || 300, maxSteps = o.max || 400;
     const buys = [];
-    for (const a of alternatives(B, def)) { const id = `buy|${a.slot}|${a.name}|${a.star}|${a.spec}`; const p = price[id] != null ? num(price[id]) : a.price; if (p > 0 && a.cand) buys.push({ id, slot: a.slot, price: p, c: a.cand, spec: a.spec, note: a.note, ref: a.price }); }
-    (o.cands || []).forEach((c, i) => { if (cost(c) > 0) buys.push({ id: `mine|${i}|${c.name}`, slot: c.slot.replace(/^(반지|펜던트).*/, '$1'), price: cost(c), c, spec: '내가 넣은 매물', mine: true }); });
+    for (const a of alternatives(B, def)) { const id = `buy|${a.slot}|${a.name}|${a.star}|${a.spec}`; const p = price[id] != null ? num(price[id]) : a.price; if (p > 0 && a.cand && !o.skip?.has(id)) buys.push({ id, slot: a.slot, price: p, c: a.cand, spec: a.spec, note: a.note, ref: a.price }); }
+    (o.cands || []).forEach((c, i) => { if (cost(c) > 0 && !o.skip?.has(`mine|${i}|${c.name}`)) buys.push({ id: `mine|${i}|${c.name}`, slot: c.slot.replace(/^(반지|펜던트).*/, '$1'), price: cost(c), c, spec: '내가 넣은 매물', mine: true }); });
     let X = { ...B, items: B.items.slice() }, lv = o.hexa ? { ...o.hexa } : null, syms = (raw.symbol?.symbol || []).filter(s => /어센틱/.test(s.symbol_name || '')).map(s => ({ region: Object.keys(SYM).find(k => String(s.symbol_name).includes(k)), lv: num(s.symbol_level), have: num(s.symbol_growth_count), need: num(s.symbol_require_growth_count) })).filter(s => s.region);
     const hs = raw.hexaStat || {}, sum20 = c => c && num(c.main_stat_level) + num(c.sub_stat_level_1) + num(c.sub_stat_level_2) >= 20, core = k => (hs[k] || [])[0];
     let stat3 = o.hexa && B.S.level >= 270 && core('character_hexa_stat_core_2') && !core('character_hexa_stat_core_3') && sum20(core('character_hexa_stat_core_2'));
-    const steps = []; let spent = 0, over = false, hold = o.force ? buys.find(b => b.id === o.force) : null;
+    const steps = []; let spent = 0, over = false, hold = [].concat(o.force || []).map(id => buys.find(b => b.id === id)).filter(Boolean), beyond = 0;
     while (steps.length < maxSteps && spent < limit) {
       const p0 = power(X.S, def).boss, opts = [];
       if (lv) for (const n of hexaNext(lv)) opts.push({ key: `hexa|${n.core.id}`, kind: '6차', name: n.core.name, from: n.from, to: n.to, frag: n.frag, cost: n.frag * fragEok, gain: n.gain, rough: n.core.rough, go: () => { lv = { ...lv, [n.core.id]: n.to }; } });
@@ -709,12 +738,12 @@ const ENGINE = (() => {
       let ok = opts.filter(x => x.gain > 1e-5 && x.cost > 0 && !(x.kind === '구매' && buys.find(b => b.id === x.id)?.done));
       if (!ok.length) break;
       if (o.strict && o.budget && !over) {
-        const left = o.budget - spent + 1e-9, res = hold && !hold.done ? hold.price : 0;
-        let fit = ok.filter(x => x.id && res && x.id === hold.id || x.cost <= left - res); if (!fit.length && res) { hold = null; fit = ok.filter(x => x.cost <= left); }
+        const left = o.budget - spent + 1e-9, res = hold.reduce((s, b) => s + (b.done ? 0 : b.price), 0);
+        let fit = ok.filter(x => x.id && res && hold.some(b => b.id === x.id) && x.cost <= left || x.cost <= left - res); if (!fit.length && res) { hold = []; fit = ok.filter(x => x.cost <= left); }
         if (fit.length) ok = fit; else over = true;
       }
       ok.sort((a, b) => b.gain / b.cost - a.gain / a.cost);
-      const s = ok[0]; s.go(); delete s.go; s.over = over; spent += s.cost; steps.push(s);
+      const s = ok[0]; s.go(); delete s.go; s.over = over; spent += s.cost; steps.push(s); if (over && o.tail && ++beyond >= o.tail) break;
     }
     /* 직접 강화한 뒤 곧 사서 갈아끼울 부위라면 강화비가 버려지므로 빼고 다시 계산한다 */
     const within = []; let acc = 0; for (const s of steps) { acc += s.cost; if (o.strict && o.budget ? s.over : acc > (o.budget || 100)) break; within.push(s); }
@@ -830,14 +859,15 @@ const ENGINE = (() => {
     return { n: n + m, meso: meso + (m - fr) * C[3], grade: 3, ups, used: used + fr };
   }
   const cubeArg = (kind, lv, o, p, start) => { const M = CUBE[kind]; return { cost: cubeCost(kind, lv), up: o.miracle ? M.up.map(x => x * 2) : M.up, pity: M.pity, p, start, free: Math.max(0, Math.min(2000, Math.round(num(o.free)))) }; };
-  const cubeSpread = arg => { const R = rng(20261228), runs = [], by = [0, 0, 0, 0]; for (let i = 0; i < 6000; i++) { const r = cubeRun(arg, R); runs.push(r.meso); by[r.grade]++; } runs.sort((a, b) => a - b); return { half: runs[3000], bad: runs[5400], by }; };
+  const cubeSpread = arg => { const R = rng(20261228), runs = [], by = [0, 0, 0, 0]; for (let i = 0; i < 6000; i++) { const r = cubeRun(arg, R); runs.push(r.meso); by[r.grade]++; } runs.sort((a, b) => a - b); return { half: runs[3000], bad: runs[5400], top: runs[5999], cap: runs.filter(x => x >= runs[5999] - 1e-9).length / 6000, by }; };
   /* 옵션은 보지 않고 등급만 올린다. 목표 등급에 닿는 순간이 성공. steps는 한 등급씩 올리는 값(보상 큐브 제외) */
   function cubeGrade(it, part, lv, o) {
     const start = Math.max(0, Math.min(3, o.grade)), target = Math.min(3, o.target); if (start >= 3) return { err: '이미 레전드리입니다. 더 올릴 등급이 없습니다.' }; if (target <= start) return { err: '지금보다 높은 등급을 고르세요.' };
     const to = t => [0, 1, 2, 3].map(g => g >= t ? 1 : 0), arg = cubeArg(o.kind, lv, o, to(target), start), steps = [];
     for (let g = start; g < target; g++) { const s = cubeSolve({ ...arg, p: to(g + 1), start: g, free: 0 }); steps.push({ from: g, to: g + 1, up: arg.up[g], pity: arg.pity[g], tries: s.tries, meso: s.mean, max: arg.pity[g] * arg.cost[g] }); }
-    const { half, bad } = cubeSpread(arg);
-    return { grade: true, it, part, lv, kind: o.kind, start, target, cost: arg.cost, arg, p: arg.p, ...cubeSolve(arg), half, bad, steps };
+    /* cap: 메소 천장까지 가는 비율. 10%가 넘으면 '열에 하나는 더 쓴다'가 성립하지 않는다 */
+    const { half, bad, top, cap: seen } = cubeSpread(arg), max = steps.reduce((s, x) => s + x.max, 0), cap = arg.free ? (top >= max - 1e-9 ? seen : 0) : steps.reduce((s, x) => s * (1 - x.up) ** (x.pity - 1), 1);
+    return { grade: true, max, cap, it, part, lv, kind: o.kind, start, target, cost: arg.cost, arg, p: arg.p, ...cubeSolve(arg), half, bad, steps };
   }
   /* o: {kind, slot, grade(지금 등급 0~3), target(목표 등급), mode:'plan'|'power'|'grade', plans, unit:'ref'|'gain', value, free} */
   function cubeGoal(B, o, def) {
@@ -918,7 +948,7 @@ const ENGINE = (() => {
   /* 지금 돈으로는 못 사지만, 모아서 사면 딜 1%당 값이 1할 넘게 싼 아이템. 두 배 반 넘게 비싼 것은 권하지 않는다 */
   const saveFor = (V, m, g) => V.far.filter(a => a.price <= Math.max(30, m * 2.5) && a.price / a.gain * 1.1 < m / g).sort((a, b) => a.price / a.gain - b.price / b.gain)[0] || null;
 
-  return { saveFor, starPlan, starRun, starSpread, starable, starLv, starDealt, partOf, isWeap, cubeGoal, cubeOnce, cubeVersus, cubeSolve, cubeRun, cubeDist, matchPlan, CUBE, num, CLASS, zero, add, readLine, readLines, itemDelta, itemPots, buildState, applyDelta, power, evaluate, bestPlace, bestCombo, cost, diagnose, unitValues, parseListing, parseListings, parsePrice, guess, starGain, maxStar, itemInfo, ITEMS, alternatives, fitted, SPEC, addGrade, setCounts, setOf, SETS, BOSS, TIER, ORDER, levelPoints, tierOf, slotsFor, STAGE, HEXJ, hexaCores, FRAG, hexaLevels, hexaPower, hexaNext, hexaRef, fragUsed, starCost, SYM, BUFFS, baseBuffs, buffed, buffRate, FIELD, levelRate, forceRate, forces, bossRate, specOrder };
+  return { budgetPlan, waitPrices, saveFor, starPlan, starRun, starSpread, starable, starLv, starDealt, partOf, isWeap, cubeGoal, cubeOnce, cubeVersus, cubeSolve, cubeRun, cubeDist, matchPlan, CUBE, num, CLASS, zero, add, readLine, readLines, itemDelta, itemPots, buildState, applyDelta, power, evaluate, bestPlace, bestCombo, cost, diagnose, unitValues, parseListing, parseListings, parsePrice, guess, starGain, maxStar, itemInfo, ITEMS, alternatives, fitted, SPEC, addGrade, setCounts, setOf, SETS, BOSS, TIER, ORDER, levelPoints, tierOf, slotsFor, STAGE, HEXJ, hexaCores, FRAG, hexaLevels, hexaPower, hexaNext, hexaRef, fragUsed, starCost, SYM, BUFFS, baseBuffs, buffed, buffRate, FIELD, levelRate, forceRate, forces, bossRate, specOrder };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE;
 </script>
@@ -1028,6 +1058,14 @@ async function load(nick){
     say(miss.length?'일부 정보를 받지 못해 주스탯 분해가 부정확할 수 있습니다. 계산 보정 탭을 확인하세요.':'');view('app');
   }catch(e){say(e.message,true);if(e.code==='OPENAPI00005'||e.ask)view('setup',true)}finally{$('#go').disabled=false}
 }
+/* 예산 목표: 금액 기본 100억. 같은 조건이면 다시 계산하지 않는다 */
+const amt=()=>ENGINE.num(A.opt.amt)>0?ENGINE.num(A.opt.amt):100,goalName=k=>k==='b100'?`${amt().toLocaleString()}억 목표`:ENGINE.STAGE[k].name;
+let BPC={};
+function budgetOf(wait){
+  const o={def:A.opt.def,hexa:A.opt.noHexa?null:HX(),frag:A.opt.frag||540,price:A.prices,cands:all(),budget:amt(),wait:!!wait};if(wait)o.seed=budgetOf(false).rows.filter(r=>r.kind==='구매').map(r=>r.id).filter(Boolean);const k=JSON.stringify([A.who,A.time,A.fix,o]);
+  if(BPC.raw!==A.raw)BPC={raw:A.raw};
+  return BPC[k]||(BPC[k]=ENGINE.budgetPlan(A.B,A.raw,o));
+}
 function rebuild(){A.B=ENGINE.buildState(A.raw,A.fix);A.goal=A.opt.goal||(A.B.cp<1e8?'b100':'gm');A.diag=ENGINE.diagnose(A.B,A.opt.def,A.goal)}
 /* 6차 레벨: API 값에 직접 고친 값을 덮는다. 계산표가 없는 직업이거나 레벨 정보가 없으면 null */
 const hexaKnown=()=>!!ENGINE.HEXJ[A.B?.S.clsName];
@@ -1074,12 +1112,12 @@ function setup(open){
 const GRID=['반지4','','모자','','엠블렘','반지3','펜던트2','얼굴장식','','뱃지','반지2','펜던트','눈장식','귀고리','훈장','반지1','무기','상의','어깨장식','보조무기','포켓 아이템','벨트','하의','장갑','망토','','','신발','','기계 심장'];
 const TABS=[['plan','무엇부터'],['order','스펙업 순서'],['hexa','6차 스킬'],['alt','대체 아이템'],['cube','큐브'],['star','스타포스'],['shop','매물 비교'],['boss','보스와 티어'],['calib','계산 보정']];
 function app(){
-  const {S,items,cp}=A.B,b=A.raw.basic,by=Object.fromEntries(items.map(i=>[i.slot,i])),dg=Object.fromEntries(A.diag.map(d=>[d.slot,d]));
+  const {S,items,cp}=A.B,b=A.raw.basic,by=Object.fromEntries(items.map(i=>[i.slot,i])),dg=A.goal==='b100'?Object.fromEntries(Object.entries(budgetOf(A.opt.wait).slot).map(([s,gain])=>[s,{gain}])):Object.fromEntries(A.diag.map(d=>[d.slot,d]));
   $('#main').innerHTML=`<aside><div class="who"><span><b>${esc(b.character_name)}</b>${A.sample?'':`<button type="button" class="star" id="favbtn" aria-pressed="${isFav(b.character_name)}">${isFav(b.character_name)?'★':'☆'} 즐겨찾기</button>`}</span><span class="mute">${esc(b.world_name)}, ${esc(b.character_class)}</span></div>
   <div class="mute">${b.character_level}레벨 ${(+b.character_exp_rate||0).toFixed(1)}%</div><div class="cp">${cpText(cp)}</div><div class="mute">장비창 기준 전투력</div>
   <div class="eq">${GRID.map(s=>{if(!s)return'<div class="slot none"></div>';const i=by[s],d=dg[s];if(!i)return`<div class="slot empty">${s}</div>`;
     return`<button class="slot" data-slot="${s}" data-g="${esc(i.potential_option_grade||'')}" aria-pressed="${A.sel===s}" title="${esc(i.item_name)}">${i.item_icon?`<img src="${esc(i.item_icon)}" alt="">`:`<span class="nm">${esc(i.item_name)}</span>`}${+i.starforce?`<span class="st">★${i.starforce}</span>`:''}${d&&d.gain>.0005?`<span class="up">${pc(d.gain)}</span>`:''}</button>`}).join('')}</div>
-  <div class="legend">노란 띠는 ${ENGINE.STAGE[A.goal].name}까지 올렸을 때 늘어나는 보스 딜입니다. 칸을 누르면 옵션이 보입니다.</div><div id="detail"></div></aside>
+  <div class="legend">노란 띠는 ${A.goal==='b100'?`${amt().toLocaleString()}억을 아래 계획대로 썼을 때`:`${goalName(A.goal)}까지 올렸을 때`} 늘어나는 보스 딜입니다. 칸을 누르면 옵션이 보입니다.</div><div id="detail"></div></aside>
   <section><nav role="tablist">${TABS.map(([k,t])=>`<button role="tab" data-tab="${k}" aria-selected="${A.tab===k}">${t}</button>`).join('')}</nav><div id="pane"></div></section>`;
   document.querySelectorAll('.slot[data-slot]').forEach(e=>e.onclick=()=>{A.sel=e.dataset.slot;document.querySelectorAll('.slot[data-slot]').forEach(x=>x.setAttribute('aria-pressed',x===e));detail()});
   document.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>{A.tab=e.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===e));pane()});
@@ -1090,7 +1128,7 @@ function detail(){
   const i=A.B.items.find(x=>x.slot===A.sel),d=A.diag.find(x=>x.slot===A.sel);if(!i){$('#detail').innerHTML='';return}
   const p=ENGINE.itemPots(i),ul=a=>a.length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<div class="mute">없음</div>';
   $('#detail').innerHTML=`<b>${esc(i.item_name)}</b> <span class="mute">${esc(i.slot)}${+i.starforce?`, ${i.starforce}성`:''}${ENGINE.addGrade(i,A.B.S.cls)?`, 추옵 ${Math.round(ENGINE.addGrade(i,A.B.S.cls))}급`:''}</span>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px"><div>잠재능력${ul(p.pot)}</div><div>에디셔널${ul(p.adi)}</div></div><p style="margin-top:10px">목표: ${esc(d?.label||'-')}</p>`;
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px"><div>잠재능력${ul(p.pot)}</div><div>에디셔널${ul(p.adi)}</div></div><p style="margin-top:10px">목표: ${esc(A.goal==='b100'&&d?.state!=='이벤트'?budgetOf(A.opt.wait).rows.filter(r=>r.slot===A.sel).map(doText).join(', ')||'이번 예산에서는 그대로 둡니다':d?.label||'-')}</p>`;
 }
 const pane=()=>({plan,order,hexa,alt,cube,star,shop,boss,calib})[A.tab]();
 /* 무엇부터 탭에서 최저가만 적은 부위: 목표 옵션을 갖춘 매물로 본다 */
@@ -1100,10 +1138,40 @@ const results=()=>all().map(c=>({c,r:ENGINE.bestPlace(A.B,c,A.opt.def)}));
 const unitPrice=()=>{const u=results().filter(x=>x.r&&x.r.bossGain>.001&&x.c.price>0).map(x=>ENGINE.cost(x.c)/(x.r.bossGain*100));return u.length?Math.min(...u):0};
 const searchText=d=>d.find&&d.want?`${d.find} / ${d.want}`:'';
 
+const doText=r=>r.kind==='구매'?`${r.name} ${r.text}`:r.from!=null?`${r.kind==='스타포스'?'스타포스 ':''}${r.from}→${r.to}${r.kind==='스타포스'?'성':''}`:r.text||r.name;
+const goalBar=()=>`<div class="goal">${Object.keys(ENGINE.STAGE).map(k=>`<button data-goal="${k}" aria-pressed="${A.goal===k}">${goalName(k)}</button>`).join('')}</div>`;
+const bindGoal=()=>document.querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{A.opt.goal=b.dataset.goal;cs.set('opt',A.opt);rebuild();app()});
+/* 예산 목표 화면: 금액을 넣으면 그 안에서 살 것과 올릴 것을 고른다 */
+function budgetPane(){
+  const n=amt(),W=!!A.opt.wait,P=budgetOf(W),Q=budgetOf(!W),hx=HX(),wp=Object.entries(ENGINE.waitPrices(A.B,A.opt.def,A.prices)),now=W?Q:P,later=W?P:Q;
+  const base=ENGINE.BOSS.filter(b=>A.B.S.level>=b.lv).map(b=>[b,rate(b).r]),opened=base.filter(([b,x])=>x<1&&x*(1+P.gain)>=1).map(([b])=>b.id),nx=P.next[0],more=nx?nx.cost-P.left:0;
+  const row=(r,over)=>{const buy=r.kind==='구매',cond=buy?`${r.name} / ${r.text}`:'',sub=[buy?'':r.kind,r.kind==='6차'&&r.frag?`조각 ${r.frag.toLocaleString()}개`:'',!buy&&r.text||'',r.boom>.005?`평균 ${r.boom.toFixed(2)}번 터짐(예비 아이템 값 별도)`:'',r.short||'',r.wait?W?(wp.some(([id])=>id===r.id)?`${r.wait} 살 때 값`:''):`${r.wait} 사는 편이 쌈`:'',r.rough?'상승폭 어림':'',r.note||''].filter(Boolean).map(esc).join(', ');
+    return `<tr${over?' class="over"':''}><td><b>${esc(r.name)}</b>${r.from!=null?` ${r.from}→${r.to}`:''}<span class="sub">${buy?`${esc(r.slot)} 구매: ${esc(r.text)}${sub?`, ${sub}`:''}${r.mine?'':` <button class="text" data-copy="${esc(cond)}">조건 복사</button> <button class="text" data-alt="${esc(r.slot)}">대체 아이템</button>`}`:sub}</span></td><td class="n">${buy&&!r.mine&&!over&&!(W&&wp.some(([id])=>id===r.id))?`<input class="price" data-p="${esc(r.id)}" inputmode="decimal" aria-label="${esc(r.name)} 가격(억)" value="${+r.cost.toFixed(2)}">`:eok(r.cost)}</td><td class="n gain">${pc(r.gain)}</td><td class="n">${over?'':`${eok(r.cum)}<span class="sub">${pc(r.total)}</span>`}</td></tr>`};
+  $('#pane').innerHTML=`<h2>${P.rows.length?`${n.toLocaleString()}억이면 보스 딜이 ${pc(P.gain)} 오릅니다`:`${n.toLocaleString()}억으로는 살 만한 것이 없습니다`}</h2>
+  ${goalBar()}
+  <form class="row" id="amtform"><label for="amt">목표 금액(억)</label><input id="amt" inputmode="decimal" placeholder="100" value="${esc(A.opt.amt||'100')}"><button class="main">조언 보기</button>${Object.keys(A.prices).length?'<button type="button" class="text" id="noprice">고친 가격 지우기</button>':''}</form>
+  <p>이 금액 안에서 보스 딜이 가장 많이 오르도록 살 장비와 올릴 스타포스, 심볼${hx&&!A.opt.noHexa?', 6차 스킬':''}을 골랐습니다. ${P.rows.length?`<b>${eok(P.spent)}</b>을 쓰고 ${eok(Math.max(0,P.left))}이 남습니다.${opened.length?` <b class="good">${opened.map(esc).join(', ')}</b> 솔로 컷에 들어갑니다.`:''}`:''}</p>
+  ${hx?`<label class="check"><input type="checkbox" id="ghexa" ${A.opt.noHexa?'':'checked'}><span>솔 에르다 조각을 사서 6차 스킬도 올리기 <span class="mute">1개 ${(A.opt.frag||540).toLocaleString()}만 메소</span></span></label>`:''}
+  ${wp.length?`<label class="check"><input type="checkbox" id="gwait" ${W?'checked':''}><span>값이 내릴 때까지 기다렸다 사기 <span class="mute">${wp.map(([id,p])=>{const s=id.split('|')[1];return`${s} ${p}억(${ENGINE.STAGE.b100.wait[s]})`}).join(', ')}으로 봅니다. 저번 시즌을 옮긴 추정입니다</span></span></label>${later.gain>now.gain+.002?`<p class="mute">지금 사면 ${pc(now.gain)}, 기다렸다 사면 ${pc(later.gain)}입니다.</p>`:''}`:''}
+  ${P.rows.length||nx?`<div class="scroll"><table class="plan"><thead><tr><th>할 일</th><th class="n">비용(억)</th><th class="n">보스 딜</th><th class="n">누적</th></tr></thead><tbody>${P.rows.map(r=>row(r)).join('')}${nx?`<tr class="cutline"><td colspan="4">여기까지가 ${n.toLocaleString()}억입니다. 다음은 ${esc(nx.name)}이고, ${more>.005?`${eok(more)}이 더 있으면 됩니다`:'남은 돈으로 할 수 있습니다'}</td></tr>${P.next.slice(0,3).map(r=>row(r,true)).join('')}`:''}</tbody></table></div>`:''}
+  ${!nx&&P.rows.length?`<p>참고가가 있는 것은 모두 넣고도 ${eok(P.left)}이 남습니다. 이보다 큰 금액은 '큐브' 탭과 '매물 비교' 탭에서 따로 보세요.</p>`:''}
+  <h3>표를 읽을 때</h3><ul class="notes"><li>구매 가격은 2026년 12월 19~26일 시세입니다. 옥션에서 본 최저가로 칸을 고치면 계획을 다시 짭니다. '매물 비교'에 넣은 매물도 함께 봅니다.</li><li>새 아이템은 프악공 완작(1작당 공 4)이고 추옵은 지금 것과 같다고 봅니다. 세트 효과가 끊기거나 이어지는 것도 계산에 들어 있습니다.</li><li>잠재능력을 직접 돌리는 비용은 넣지 않았습니다. '큐브' 탭에서 따로 비교하세요.</li></ul>
+  <h3>지금 내 스펙에서 옵션 하나의 값어치</h3><ul class="units">${ENGINE.unitValues(A.B,A.opt.def).map(([n,v])=>`<li>${esc(n)} <b>${pc(v)}</b></li>`).join('')}</ul>`;
+  const re=()=>{cs.set('opt',A.opt);const y=scrollY;app();scrollTo(0,y)};
+  const go=()=>{const v=ENGINE.num($('#amt').value);if(!(v>0)){$('#amt').value='';A.opt.amt=''}else A.opt.amt=String(Math.min(v,1e5));re()};
+  $('#amtform').onsubmit=e=>{e.preventDefault();go()};$('#amt').onchange=go;
+  if($('#ghexa'))$('#ghexa').onchange=e=>{A.opt.noHexa=!e.target.checked;re()};if($('#gwait'))$('#gwait').onchange=e=>{A.opt.wait=e.target.checked;re()};
+  document.querySelectorAll('[data-p]').forEach(e=>e.onchange=()=>{const v=ENGINE.num(e.value);if(v>0)A.prices[e.dataset.p]=v;else delete A.prices[e.dataset.p];cs.set('prices',A.prices);re()});
+  if($('#noprice'))$('#noprice').onclick=()=>{A.prices={};cs.del('prices');re()};
+  bindGoal();bindRow();
+}
+const bindRow=()=>{document.querySelectorAll('[data-alt]').forEach(b=>b.onclick=()=>{A.altSlot=b.dataset.alt;A.tab='alt';app()});
+  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='복사됨'}catch{b.textContent=b.dataset.copy}})};
 function plan(){
+  if(A.goal==='b100')return budgetPane();
   const todo=A.diag.filter(d=>d.gain>.0005),ev=A.diag.filter(d=>d.state==='이벤트'),keep=A.diag.filter(d=>d.gain<=.0005&&d.state!=='이벤트');
   $('#pane').innerHTML=`<h2>${todo[0]?`${esc(todo[0].slot)}부터 손보면 딜이 가장 많이 늡니다`:'목표 옵션을 모두 채웠습니다'}</h2>
-  <div class="goal">${Object.entries(ENGINE.STAGE).map(([k,g])=>`<button data-goal="${k}" aria-pressed="${A.goal===k}">${g.name}</button>`).join('')}</div>
+  ${goalBar()}
   <p>옥션에서 아래 조건으로 검색해 <b>최저가만</b> 적으면, 어디에 메소를 쓰는 것이 싼지 계산합니다.</p>
   <p class="mute">보스 딜은 그 부위만 목표까지 올렸을 때의 증가량입니다. 새 아이템은 기본 수치, 스타포스, 프악공 완작(1작당 공 4)을 넣고 추옵은 지금 것과 같다고 봅니다. 두 부위 이상 사면 세트 효과가 끊기거나 이어져 합계가 달라지므로 아래 조합 찾기로 확인하세요.</p>
   <div class="scroll"><table class="plan"><thead><tr><th>부위</th><th>할 일</th><th class="n">보스 딜</th><th>최저가(억)</th><th>판정</th></tr></thead><tbody>
@@ -1112,13 +1180,11 @@ function plan(){
   <h3>메소를 쓰지 않아도 되는 부위</h3><p>${ev.length?`${ev.map(d=>esc(d.slot)).join(', ')}: 도전자 장비입니다. 아이템 버닝 PLUS 단계를 올리면 방어구가 22성까지 성장합니다.`:'해당 없음'}</p>
   <p class="mute">그대로 두면 되는 부위: ${keep.map(d=>esc(d.slot)).join(', ')||'없음'}</p>
   <h3>지금 내 스펙에서 옵션 하나의 값어치</h3><ul class="units">${ENGINE.unitValues(A.B,A.opt.def).map(([n,v])=>`<li>${esc(n)} <b>${pc(v)}</b></li>`).join('')}</ul>`;
-  document.querySelectorAll('[data-alt]').forEach(b=>b.onclick=()=>{A.altSlot=b.dataset.alt;A.tab='alt';app()});
   const verdict=()=>{const u=unitPrice();todo.forEach(d=>{const c=document.querySelector(`[data-v="${d.slot}"]`),p=d.cand?ENGINE.num(A.quick[quickKey(d)]):0,x=p/(d.gain*100);
     c.innerHTML=!d.cand?`<span class="mute">${esc(d.how)}</span>`:p?`1%당 ${eok(x)}${x<=u*1.0001?'<span class="sub good">가장 쌈</span>':''}`:u?`<span class="mute">${eok(u*d.gain*100)} 아래면 이득</span>`:`<span class="mute">${esc(d.how)}</span>`})};verdict();
   document.querySelectorAll('[data-q]').forEach(e=>e.oninput=()=>{if(ENGINE.num(e.value)>0)A.quick[e.dataset.q]=e.value;else delete A.quick[e.dataset.q];cs.set('quick',A.quick);verdict()});
   $('#calc').onclick=combo;$('#bud').oninput=e=>{A.budget=e.target.value;cs.set('budget',A.budget)};if(A.budget&&all().length)combo();
-  document.querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{A.opt.goal=b.dataset.goal;cs.set('opt',A.opt);rebuild();app()});
-  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='복사됨'}catch{b.textContent=b.dataset.copy}});
+  bindGoal();bindRow();
 }
 const per=v=>(v*100).toFixed(1)+'%';
 function order(){
@@ -1232,10 +1298,10 @@ function cubeResult(){
 }
 /* 등급만 올릴 때: 단계별 확률과 비용, 같은 돈으로 살 수 있는 아이템 */
 function cubeGradeResult(box,G){
-  const free=G.arg.free,m=G.meso,V=ENGINE.cubeVersus(A.B,A.opt.def,m,A.prices,A.cands),cb=V.combo,names=cb?Object.entries(cb.placed).map(([s,x])=>`${esc(x.name)}${x.star?` ${x.star}성`:''}`):[],max=G.steps.reduce((s,x)=>s+x.max,0);
+  const free=G.arg.free,m=G.meso,V=ENGINE.cubeVersus(A.B,A.opt.def,m,A.prices,A.cands),cb=V.combo,names=cb?Object.entries(cb.placed).map(([s,x])=>`${esc(x.name)}${x.star?` ${x.star}성`:''}`):[],max=G.max;
   box.innerHTML=`<h2 style="margin-top:22px">${m<.005?'보상 큐브만으로 거의 올라갑니다':`${CG[G.start]}에서 ${CG[G.target]}까지 평균 ${eok(m)}`}</h2>
   <ul class="units"><li>평균 비용 <b>${eok(m)}</b></li><li>평균 횟수 <b>${Math.round(G.tries).toLocaleString()}회</b></li><li>천장까지 갈 때 <b>${eok(max)}</b></li></ul>
-  <p class="mute">${G.half<.005?'절반 넘게는 메소를 쓰지 않고 오르고':`절반은 ${eok(G.half)} 안에 오르고`}, ${G.bad<.005?'열에 아홉은 보상 큐브로 끝납니다.':`열에 하나는 ${eok(G.bad)} 넘게 씁니다.`}${free?` 보상 큐브 ${free}개 안에 오를 확률은 <b>${pct(G.freeHit)}</b>이고, 평균 비용은 그 뒤에 드는 메소만 셌습니다.`:''}</p>
+  <p class="mute">${G.half<.005?'절반 넘게는 메소를 쓰지 않고 오르고':`절반은 ${eok(G.half)} 안에 오르고`}, ${G.bad<.005?'열에 아홉은 보상 큐브로 끝납니다.':G.bad>=max-1e-9?`${Math.round(G.cap*100)}%는 천장(${eok(max)})까지 갑니다.`:`열에 하나는 ${eok(G.bad)} 넘게 씁니다.`}${free?` 보상 큐브 ${free}개 안에 오를 확률은 <b>${pct(G.freeHit)}</b>이고, 평균 비용은 그 뒤에 드는 메소만 셌습니다.`:''}</p>
   <div class="scroll"><table><thead><tr><th>단계</th><th class="n">1회 확률</th><th class="n">천장</th><th class="n">1회 비용</th><th class="n">평균 횟수</th><th class="n">평균 비용</th></tr></thead><tbody>${G.steps.map(s=>`<tr><td>${CG[s.from]} → ${CG[s.to]}</td><td class="n">${pct(s.up)}</td><td class="n">${s.pity}회</td><td class="n">${Math.round(G.cost[s.from]*1e4).toLocaleString()}만</td><td class="n">${s.tries.toFixed(1)}회</td><td class="n">${eok(s.meso)}</td></tr>`).join('')}</tbody></table></div>
   ${free?'<p class="mute">단계별 값에는 보상 큐브를 넣지 않았습니다.</p>':''}
   <div class="row"><button id="croll">목표까지 한 번 돌려 보기</button></div><div class="preview" id="crun"><span class="mute">누를 때마다 실제 확률로 처음부터 다시 돌립니다.</span></div>
