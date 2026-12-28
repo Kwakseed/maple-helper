@@ -26,7 +26,7 @@ header form{display:flex;gap:8px;margin-left:auto;align-items:center}header inpu
 @media (prefers-color-scheme:dark){#msg.err{color:#2a0f0f}}
 main{display:grid;grid-template-columns:392px minmax(0,1fr);gap:28px;padding:24px;max-width:1360px;margin:0 auto;align-items:start}
 .setup{grid-column:1/-1;max-width:720px}.setup ol{padding-left:22px}.setup li{margin:0 0 10px}
-.first #load{display:none}.startrow{display:flex;gap:8px;margin:14px 0 10px;max-width:520px}.startrow input{font-size:17px;padding:11px 13px}.startrow button{font-size:16px;padding:0 22px}details.own{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}details.own summary{cursor:pointer;color:var(--mute)}details.own[open] summary{margin-bottom:12px}
+.first #load,.first #home{display:none}.favs{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0 0 6px;padding:0}.favs li{display:flex;border:1px solid var(--line);border-radius:4px;background:var(--panel);max-width:100%}.favs button{border:0;min-height:44px}.favs [data-fav]{text-align:left;font-weight:650;white-space:normal;overflow-wrap:anywhere}.favs [data-fav] span{display:block;font-size:12px;font-weight:400;color:var(--mute)}.favs [data-unfav]{border-left:1px solid var(--line);border-radius:0;color:var(--mute);padding:0 12px}.who .star{border:0;padding:2px 6px;font-size:14px}.star[aria-pressed=true]{color:var(--gold);font-weight:650}.startrow{display:flex;gap:8px;margin:14px 0 10px;max-width:520px}.startrow input{font-size:17px;padding:11px 13px}.startrow button{font-size:16px;padding:0 22px}details.own{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}details.own summary{cursor:pointer;color:var(--mute)}details.own[open] summary{margin-bottom:12px}
 .keyrow{display:flex;gap:8px;margin:14px 0 8px}
 .check{display:flex;gap:8px;align-items:center;margin-bottom:16px}.check input{width:auto}
 aside{position:sticky;top:20px}
@@ -69,7 +69,7 @@ footer{padding:16px 24px 32px;color:var(--mute);font-size:13px;max-width:1360px;
 </head>
 <body>
 <header>
-  <h1>챌섭 템세팅 도우미</h1>
+  <h1>챌섭 템세팅 도우미</h1><button type="button" class="text" id="home">처음으로</button>
   <form id="load"><input id="nick" placeholder="캐릭터 닉네임" aria-label="캐릭터 닉네임" autocomplete="off"><button class="main" id="go">불러오기</button><button type="button" id="keybtn">API 키</button></form>
 </header>
 <div id="msg" role="status"></div>
@@ -1005,7 +1005,7 @@ async function load(nick){
     else{const {ocid}=await call('id',{character_name:nick});for(const [k,p,must] of [['basic','character/basic',1],['stat','character/stat',1],['item','character/item-equipment',1],['symbol','character/symbol-equipment'],['hyper','character/hyper-stat'],['hexaStat','character/hexamatrix-stat'],['hexa','character/hexamatrix'],['other','character/other-stat'],['set','character/set-effect'],['scheduler','scheduler/character-state']]){
       try{raw[k]=await call(p,{ocid})}catch(e){if(must)throw e;raw[k]=null;if(k!=='scheduler')miss.push(k)}
     }}
-    become(nick);A.raw=raw;A.sample=false;A.time=time;store.set('nick',nick);rebuild();
+    become(nick);A.raw=raw;A.sample=false;A.time=time;store.set('nick',nick);{const b=raw.basic,F=favs(),f=F.find(x=>x.n===b.character_name);if(f){f.c=b.character_class;f.l=b.character_level;store.set('fav',F)}}rebuild();
     say(miss.length?'일부 정보를 받지 못해 주스탯 분해가 부정확할 수 있습니다. 계산 보정 탭을 확인하세요.':'');view('app');
   }catch(e){say(e.message,true);if(e.code==='OPENAPI00005'||e.ask)view('setup',true)}finally{$('#go').disabled=false}
 }
@@ -1016,6 +1016,18 @@ const HX=()=>{if(!hexaKnown())return null;const got=A.raw.hexa?.character_hexa_c
 const buffSet=()=>A.opt.buffs?new Set(A.opt.buffs):ENGINE.baseBuffs();
 const rate=(b,buff)=>ENGINE.bossRate(A.B,b,{adj:adj(),hexa:HX(),refFrag:A.opt.refFrag||2000,forces:ENGINE.forces(A.raw),buff:buff??ENGINE.buffRate(A.B.S,buffSet(),A.opt.noble||0,A.opt.def),party:A.opt.party||1});
 const adj=()=>A.opt.adj??(A.B?.S.clsName==='미하일'?1.09:1);
+
+/* 즐겨찾기: 이 브라우저에만 저장한다. n 닉네임, c 직업, l 레벨(마지막으로 불러왔을 때) */
+const favs=()=>store.get('fav',[]),isFav=n=>favs().some(f=>f.n===n);
+function toggleFav(n,c,l){store.set('fav',isFav(n)?favs().filter(f=>f.n!==n):[...favs(),{n,c,l}])}
+function favList(){
+  const F=favs();
+  return `<div id="favs"><h3>즐겨찾기</h3>${F.length?`<ul class="favs">${F.map(f=>`<li><button type="button" data-fav="${esc(f.n)}">${esc(f.n)}<span>${esc([f.c,f.l?f.l+'레벨':''].filter(Boolean).join(' '))}</span></button><button type="button" data-unfav="${esc(f.n)}" aria-label="${esc(f.n)} 즐겨찾기에서 빼기" title="즐겨찾기에서 빼기">✕</button></li>`).join('')}</ul><p class="mute">누르면 바로 불러옵니다. 이 브라우저에만 저장됩니다.</p>`:'<p class="mute">캐릭터를 불러온 뒤 이름 옆의 ☆ 즐겨찾기를 누르면 여기에 모입니다.</p>'}</div>`;
+}
+function bindFavs(){
+  document.querySelectorAll('[data-fav]').forEach(e=>e.onclick=()=>{const n=e.dataset.fav,all=[...document.querySelectorAll('[data-fav],#start button')];$('#nick').value=n;if($('#nick2'))$('#nick2').value=n;all.forEach(x=>x.disabled=true);load(n).finally(()=>all.forEach(x=>x.disabled=false))});
+  document.querySelectorAll('[data-unfav]').forEach(e=>e.onclick=()=>{toggleFav(e.dataset.unfav);$('#favs').outerHTML=favList();bindFavs()});
+}
 
 /* 화면 */
 /* 첫 화면에는 가운데 닉네임 칸이 있으므로 위쪽 입력줄을 숨긴다 */
@@ -1028,11 +1040,13 @@ function setup(open){
   <label class="check"><input type="checkbox" id="keep" checked> 다음에도 쓰도록 이 브라우저에 저장</label></form>`,forget=A.key?' <button class="text" id="forget">저장된 키 지우기</button>':'';
   $('#main').innerHTML=RELAY?`<section class="setup"><h2>캐릭터 닉네임을 입력하세요</h2>
   <form id="start" class="startrow"><input id="nick2" placeholder="캐릭터 닉네임" aria-label="캐릭터 닉네임" autocomplete="off" value="${esc($('#nick').value)}"><button class="main">불러오기</button></form>
+  ${favList()}
   <p class="mute">가입이나 API 키는 필요 없습니다. 닉네임은 이 페이지의 조회 서버를 거쳐 넥슨으로 전송되고, 받은 결과는 15분 동안 다시 씁니다.</p>
   <button id="demo">예시 캐릭터로 둘러보기</button>
   <details class="own"${open?' open':''}><summary>내 API 키로 쓰기(선택)</summary><p>조회 횟수가 다 찼을 때도 쓸 수 있고, 이번 주 보스 처치 기록은 본인 키로 불러올 때만 보입니다.</p>${own}${forget}</details></section>`
-  :`<section class="setup"><h2>API 키를 한 번만 등록하면 됩니다</h2>${own}
+  :`<section class="setup"><h2>API 키를 한 번만 등록하면 됩니다</h2>${own}${A.key?favList():''}
   <button id="demo">키 없이 예시 캐릭터로 둘러보기</button>${forget}</section>`;
+  bindFavs();
   if($('#start'))$('#start').onsubmit=e=>{e.preventDefault();const n=$('#nick2').value.trim();if(!n)return say('닉네임을 입력하세요.',true);$('#nick').value=n;const b=$('#start button');b.disabled=true;load(n).finally(()=>b.disabled=false)};
   $('#keyform').onsubmit=e=>{e.preventDefault();A.key=$('#key').value.trim();$('#keep').checked?store.set('key',A.key):store.del('key');if(!A.key)return say('API 키를 입력하세요.',true);const n=($('#nick2')||$('#nick')).value.trim();$('#nick').value=n;n?load(n):say('키를 저장했습니다. 위에 닉네임을 입력하고 불러오기를 누르세요.')};
   $('#demo').onclick=()=>{become('예시');A.raw=SAMPLE;A.sample=true;A.time=null;rebuild();say('예시 캐릭터입니다. 실제 인물이 아닌 가상 데이터입니다.');view('app')};
@@ -1042,7 +1056,7 @@ const GRID=['반지4','','모자','','엠블렘','반지3','펜던트2','얼굴�
 const TABS=[['plan','무엇부터'],['order','스펙업 순서'],['hexa','6차 스킬'],['alt','대체 아이템'],['cube','큐브'],['star','스타포스'],['shop','매물 비교'],['boss','보스와 티어'],['calib','계산 보정']];
 function app(){
   const {S,items,cp}=A.B,b=A.raw.basic,by=Object.fromEntries(items.map(i=>[i.slot,i])),dg=Object.fromEntries(A.diag.map(d=>[d.slot,d]));
-  $('#main').innerHTML=`<aside><div class="who"><b>${esc(b.character_name)}</b><span class="mute">${esc(b.world_name)}, ${esc(b.character_class)}</span></div>
+  $('#main').innerHTML=`<aside><div class="who"><span><b>${esc(b.character_name)}</b>${A.sample?'':`<button type="button" class="star" id="favbtn" aria-pressed="${isFav(b.character_name)}">${isFav(b.character_name)?'★':'☆'} 즐겨찾기</button>`}</span><span class="mute">${esc(b.world_name)}, ${esc(b.character_class)}</span></div>
   <div class="mute">${b.character_level}레벨 ${(+b.character_exp_rate||0).toFixed(1)}%</div><div class="cp">${cpText(cp)}</div><div class="mute">장비창 기준 전투력</div>
   <div class="eq">${GRID.map(s=>{if(!s)return'<div class="slot none"></div>';const i=by[s],d=dg[s];if(!i)return`<div class="slot empty">${s}</div>`;
     return`<button class="slot" data-slot="${s}" data-g="${esc(i.potential_option_grade||'')}" aria-pressed="${A.sel===s}" title="${esc(i.item_name)}">${i.item_icon?`<img src="${esc(i.item_icon)}" alt="">`:`<span class="nm">${esc(i.item_name)}</span>`}${+i.starforce?`<span class="st">★${i.starforce}</span>`:''}${d&&d.gain>.0005?`<span class="up">${pc(d.gain)}</span>`:''}</button>`}).join('')}</div>
@@ -1050,6 +1064,7 @@ function app(){
   <section><nav role="tablist">${TABS.map(([k,t])=>`<button role="tab" data-tab="${k}" aria-selected="${A.tab===k}">${t}</button>`).join('')}</nav><div id="pane"></div></section>`;
   document.querySelectorAll('.slot[data-slot]').forEach(e=>e.onclick=()=>{A.sel=e.dataset.slot;document.querySelectorAll('.slot[data-slot]').forEach(x=>x.setAttribute('aria-pressed',x===e));detail()});
   document.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>{A.tab=e.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===e));pane()});
+  if($('#favbtn'))$('#favbtn').onclick=()=>{toggleFav(b.character_name,b.character_class,b.character_level);const on=isFav(b.character_name);$('#favbtn').setAttribute('aria-pressed',on);$('#favbtn').textContent=(on?'★':'☆')+' 즐겨찾기'};
   detail();pane();
 }
 function detail(){
@@ -1323,7 +1338,9 @@ function calib(){
 $('#nick').value=store.get('nick','');
 $('#load').onsubmit=e=>{e.preventDefault();const n=$('#nick').value.trim();if(!n)return say('닉네임을 입력하세요.',true);load(n)};
 $('#keybtn').onclick=()=>view('setup',true);
-view('setup');if((A.key||RELAY)&&$('#nick').value)load($('#nick').value);
+$('#home').onclick=()=>{say('');view('setup');scrollTo(0,0)};
+/* 늘 첫 화면에서 시작한다. 마지막에 본 닉네임은 칸에 미리 채워 둔다 */
+view('setup');
 </script>
 </body>
 </html>
