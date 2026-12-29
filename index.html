@@ -724,10 +724,17 @@ const ENGINE = (() => {
     { id: 'bless', name: '고급 대축복의 비약', eff: '올스탯 10%', d: { mainPct: 10, subPct: 10 } },
     { id: 'smith', name: '장비 제작 명장 버프', eff: '크뎀 5%', d: { cd: 5 } }
   ];
-  const nobleD = p => ({ boss: p, dmg: p, cd: p, ied: p ? [p] : [] });
-  function buffed(S, on, noble = 0) { let d = zero(); for (const b of BUFFS) if (on.has(b.id)) d = add(d, toD(b.d)); if (noble) d = add(d, toD(nobleD(noble))); return applyDelta(S, d); }
+  /* 노블레스 길드 스킬: 최대 15레벨, 레벨당 2%. 2026-12-17부터 패시브라 불러온 스탯과 전투력에 이미 들어 있다(넥슨 업데이트 818).
+     그래서 따로 더하지 않고, 지금 레벨(now)과 다른 레벨(to)로 바뀔 때의 차이만 계산한다. to가 비면 지금과 같다 */
+  const NOBLE = [['boss', '보스 킬링 머신', '보공'], ['ied', '방어력은 숫자일 뿐', '방무'], ['dmg', '길드의 이름으로', '데미지'], ['cd', '크게 한방', '크뎀']];
+  function nobleShift(nb) {
+    const lv = v => Math.max(0, Math.min(15, Math.round(num(v)))), d = { boss: 0, dmg: 0, cd: 0, ied: [] };
+    for (const [k] of NOBLE) { const n = lv(nb?.now?.[k]), t = nb?.to?.[k] == null ? n : lv(nb.to[k]); if (n === t) continue; if (k === 'ied') d.ied = [-2 * n, 2 * t].filter(x => x); else d[k] = 2 * (t - n); }
+    return d;
+  }
+  function buffed(S, on, noble) { let d = zero(); for (const b of BUFFS) if (on.has(b.id)) d = add(d, toD(b.d)); if (noble) d = add(d, toD(nobleShift(noble))); return applyDelta(S, d); }
   const baseBuffs = () => new Set(BUFFS.filter(b => b.base).map(b => b.id));
-  const buffRate = (S, on, noble, def) => power(buffed(S, on, noble), def).boss / power(buffed(S, baseBuffs(), 0), def).boss;
+  const buffRate = (S, on, noble, def) => power(buffed(S, on, noble), def).boss / power(buffed(S, baseBuffs()), def).boss;
 
   /* 레벨·포스 보정. [보스 레벨, 포스 종류, 요구 포스]. 페이즈마다 다르면 높은 쪽 */
   const FIELD = {
@@ -1067,7 +1074,7 @@ const ENGINE = (() => {
   /* 지금 돈으로는 못 사지만, 모아서 사면 딜 1%당 값이 1할 넘게 싼 아이템. 두 배 반 넘게 비싼 것은 권하지 않는다 */
   const saveFor = (V, m, g) => V.far.filter(a => a.price <= Math.max(30, m * 2.5) && a.price / a.gain * 1.1 < m / g).sort((a, b) => a.price / a.gain - b.price / b.gain)[0] || null;
 
-  return { scrolled, scrollCost, RAW, CAP, cubeOffers, makeCost, budgetPlan, waitPrices, saveFor, starPlan, starRun, starSpread, starable, starLv, starDealt, partOf, isWeap, cubeGoal, cubeOnce, cubeVersus, cubeSolve, cubeRun, cubeDist, matchPlan, CUBE, num, CLASS, zero, add, readLine, readLines, itemDelta, itemPots, buildState, applyDelta, power, evaluate, bestPlace, bestCombo, cost, diagnose, unitValues, parseListing, parseListings, parsePrice, guess, starGain, maxStar, itemInfo, ITEMS, alternatives, fitted, SPEC, addGrade, setCounts, setOf, SETS, BOSS, TIER, ORDER, levelPoints, tierOf, slotsFor, STAGE, HEXJ, hexaCores, FRAG, hexaLevels, hexaPower, hexaNext, hexaRef, fragUsed, starCost, SYM, BUFFS, baseBuffs, buffed, buffRate, FIELD, levelRate, forceRate, forces, bossRate, specOrder };
+  return { scrolled, scrollCost, RAW, CAP, cubeOffers, makeCost, budgetPlan, waitPrices, saveFor, starPlan, starRun, starSpread, starable, starLv, starDealt, partOf, isWeap, cubeGoal, cubeOnce, cubeVersus, cubeSolve, cubeRun, cubeDist, matchPlan, CUBE, num, CLASS, zero, add, readLine, readLines, itemDelta, itemPots, buildState, applyDelta, power, evaluate, bestPlace, bestCombo, cost, diagnose, unitValues, parseListing, parseListings, parsePrice, guess, starGain, maxStar, itemInfo, ITEMS, alternatives, fitted, SPEC, addGrade, setCounts, setOf, SETS, BOSS, TIER, ORDER, levelPoints, tierOf, slotsFor, STAGE, HEXJ, hexaCores, FRAG, hexaLevels, hexaPower, hexaNext, hexaRef, fragUsed, starCost, SYM, BUFFS, NOBLE, nobleShift, baseBuffs, buffed, buffRate, FIELD, levelRate, forceRate, forces, bossRate, specOrder };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE;
 </script>
@@ -1206,7 +1213,7 @@ function rebuild(){A.B=ENGINE.buildState(A.raw,A.fix);A.goal=A.opt.goal||(A.B.cp
 const hexaKnown=()=>!!ENGINE.HEXJ[A.B?.S.clsName];
 const HX=()=>{if(!hexaKnown())return null;const got=A.raw.hexa?.character_hexa_core_equipment?.length||Object.keys(A.hexaFix).length;return got?ENGINE.hexaLevels(A.raw,A.hexaFix):null};
 const buffSet=()=>A.opt.buffs?new Set(A.opt.buffs):ENGINE.baseBuffs();
-const rate=(b,buff)=>ENGINE.bossRate(A.B,b,{adj:adj(),hexa:HX(),refFrag:A.opt.refFrag||2000,forces:ENGINE.forces(A.raw),buff:buff??ENGINE.buffRate(A.B.S,buffSet(),A.opt.noble||0,A.opt.def),party:A.opt.party||1});
+const rate=(b,buff)=>ENGINE.bossRate(A.B,b,{adj:adj(),hexa:HX(),refFrag:A.opt.refFrag||2000,forces:ENGINE.forces(A.raw),buff:buff??ENGINE.buffRate(A.B.S,buffSet(),A.opt.nb,A.opt.def),party:A.opt.party||1});
 const adj=()=>A.opt.adj??(A.B?.S.clsName==='미하일'?1.09:1);
 
 /* 즐겨찾기: 이 브라우저에만 저장한다. n 닉네임, c 직업, l 레벨(마지막으로 불러왔을 때) */
@@ -1547,7 +1554,7 @@ function boss(){
   const E=ENGINE,cp=A.B.cp,k=adj(),L=A.B.S.level,ch=/챌린저스/.test(A.raw.basic.world_name),done=doneAll(),lp=E.levelPoints(L,+A.raw.basic.character_exp_rate||0),bp=E.BOSS.filter(b=>done.has(b.id)).reduce((a,b)=>a+b.pts,0),pts=lp+bp,{cur,next}=E.tierOf(pts,done);
   const wk=new Set((A.raw.scheduler?.boss_contents||[]).filter(b=>String(b.complete_flag)==='true').map(b=>`${b.difficulty} ${b.content_name}`)),wc=A.raw.scheduler;
   let way=[];if(next){const need=new Set(done);let p=pts;const plan=E.BOSS.filter(b=>!done.has(b.id)&&L>=b.lv).sort((a,b)=>a.cut-b.cut);const pick=b=>{for(const x of E.BOSS)if(x.name===b.name&&E.ORDER[x.diff]<=E.ORDER[b.diff]&&!need.has(x.id)){need.add(x.id);p+=x.pts}};const h=next[2]&&E.BOSS.find(b=>b.id===next[2]);if(h&&!need.has(h.id)){pick(h);way.push(h)}for(const b of plan){if(p>=next[1])break;if(!need.has(b.id)){pick(b);way.push(b)}}way=way.filter(b=>!way.some(x=>x!==b&&x.name===b.name&&E.ORDER[x.diff]>E.ORDER[b.diff]));A.short=p<next[1]?next[1]-p:0}
-  const bf=E.buffRate(A.B.S,buffSet(),A.opt.noble||0,A.opt.def),hx=HX(),pt=A.opt.party||1,on=buffSet(),FC=E.forces(A.raw);
+  const bf=E.buffRate(A.B.S,buffSet(),A.opt.nb,A.opt.def),hx=HX(),pt=A.opt.party||1,on=buffSet(),FC=E.forces(A.raw),nb=A.opt.nb||{},nbx=E.buffRate(A.B.S,on,A.opt.nb,A.opt.def)/E.buffRate(A.B.S,on,null,A.opt.def);
   const row=b=>{const x=rate(b,bf),r=x.r,why=[];if(x.level<.995)why.push(`레벨 차이 ×${x.level.toFixed(2)}`);if(x.ied<.995)why.push(`방어율 무시 부족 ×${x.ied.toFixed(2)}`);if(Math.abs(x.force-1)>.005)why.push(`${x.kind==='arc'?'아케인':'어센틱'}포스 ${x.have}/${x.needForce} ×${x.force.toFixed(2)}`);
     const st=L<b.lv?`<span class="mute">${b.lv}레벨부터</span>`:r>=1.2?'<span class="good">여유 있음</span>':r>=1?'<span class="good">도전 가능</span>':r>=.85?`조금 부족, 딜 +${((1/r-1)*100).toFixed(0)}% 필요`:x.force<.5?'<span class="mute">포스부터 채워야 함</span>':`<span class="mute">딜 +${((1/r-1)*100).toFixed(0)}% 필요</span>`;
     return`<tr><td><label class="check" style="margin:0"><input type="checkbox" data-boss="${esc(b.id)}" ${done.has(b.id)?'checked':''}><span>${esc(b.id)}${wk.has(b.id)?' <span class="good">이번 주 처치</span>':''}</span></label></td><td class="n">${b.pts.toLocaleString()}</td><td class="n">${cpText(b.cut*k*1e8)}${b.est?'<span class="sub">추정</span>':''}</td><td class="n"><b>${(r*100).toFixed(0)}%</b></td><td>${st}${why.length?`<span class="sub">${why.join(', ')}</span>`:''}</td></tr>`};
@@ -1555,12 +1562,15 @@ function boss(){
   ${next?`<div class="bar"><i style="width:${Math.min(100,pts/next[1]*100)}%"></i></div><p>${next[0]}까지 ${Math.max(0,next[1]-pts).toLocaleString()}점${next[2]&&!done.has(next[2])?`과 ${next[2]} 격파가`:'이'} 필요합니다. ${way.length?`전투력 컷이 낮은 순서로 고르면 ${way.map(b=>esc(b.id)).join(', ')}입니다.`:''}${A.short?` 지금 레벨에서 갈 수 있는 보스로는 ${A.short.toLocaleString()}점이 모자라 레벨업이 필요합니다.`:''}</p>`:'<p>모든 티어 조건을 채웠습니다.</p>'}`:'<h2>보스별 전투력 컷</h2>'}
   ${wc?.weekly_boss_clear_count!=null?`<p>이번 주 주간 보스 ${wc.weekly_boss_clear_count}/${wc.weekly_boss_clear_limit_count}마리 처치</p>`:''}
   <h3>보스에 들어갈 때 쓰는 도핑과 버프</h3><div class="buffs">${E.BUFFS.map(x=>`<label class="check"><input type="checkbox" data-buff="${x.id}" ${on.has(x.id)?'checked':''}><span>${esc(x.name)} <span class="mute">${esc(x.eff)}</span></span></label>`).join('')}
-  <label class="check"><span>길드 노블(보공, 뎀, 크뎀, 방무 각)</span><input class="price" id="noble" inputmode="numeric" value="${A.opt.noble||0}" style="width:64px"><span>%</span></label>
   <label class="check"><span>인원</span><select id="party" style="width:auto">${[1,2,3].map(n=>`<option value="${n}"${n===pt?' selected':''}>${n===1?'솔로':`나와 같은 스펙 ${n}명`}</option>`).join('')}</select></label></div>
-  <p>고른 도핑은 기본 도핑만 썼을 때의 <b>×${bf.toFixed(2)}</b>입니다.${hx?` 6차 스킬은 컷 기준의 ×${(E.hexaPower(hx)/E.hexaRef(A.opt.refFrag||2000,hx._j)).toFixed(2)}입니다.`:' 6차 정보가 없어 스킬 차이는 넣지 못했습니다.'}${pt>1?' 챌린저스 점수는 1인 격파만 인정됩니다.':''}</p>
+  <h3>노블레스 길드 스킬</h3><p><b>따로 넣지 않으셔도 됩니다.</b> 2026년 12월 17일부터 노블은 항상 적용되는 패시브라, 불러온 전투력에 이미 들어 있습니다.</p>
+  <details id="nbox"${A.nbOpen?' open':''}><summary>노블 레벨이 바뀌면 어떻게 되는지 보기</summary><p class="mute">지금 레벨은 게임의 길드 스킬창에서 보고 적어 주세요. 바뀔 레벨을 비워 두면 지금과 같다고 봅니다. 스킬마다 최대 15레벨, 레벨당 2%입니다.</p>
+  <div class="scroll"><table><thead><tr><th>스킬</th><th class="n">지금 레벨</th><th class="n">바뀔 레벨</th><th>효과</th></tr></thead><tbody>${E.NOBLE.map(([key,name,eff])=>{const n=nb.now?.[key]||0,t=nb.to?.[key];return`<tr><td>${name}</td><td class="n"><input class="price" data-nb="now.${key}" aria-label="${name} 지금 레벨" inputmode="numeric" value="${n||''}" placeholder="0" style="width:56px"></td><td class="n"><input class="price" data-nb="to.${key}" aria-label="${name} 바뀔 레벨" inputmode="numeric" value="${t??''}" placeholder="${n}" style="width:56px"></td><td>${eff} ${n*2}%${t!=null&&t!==n?` → ${t*2}%`:''}</td></tr>`}).join('')}</tbody></table></div>
+  ${nbx!==1?`<p>노블이 이렇게 바뀌면 보스 딜이 지금의 <b>×${nbx.toFixed(2)}</b>가 되고, 아래 배율에도 반영됩니다.</p>`:''}<p class="mute">출처: <a href="https://maplestory.nexon.com/news/update/818" target="_blank" rel="noopener">넥슨 2026년 12월 17일 업데이트</a>(패시브 변경, 전투력 포함), <a href="https://namu.wiki/w/%EA%B8%B8%EB%93%9C%20%EC%8A%A4%ED%82%AC" target="_blank" rel="noopener">나무위키 길드 스킬</a>(레벨당 수치). 2026년 12월 30일 확인.</p></details>
+  <p>고른 도핑${nbx!==1?'과 바뀔 노블':''}은 기본 도핑만 썼을 때의 <b>×${bf.toFixed(2)}</b>입니다.${hx?` 6차 스킬은 컷 기준의 ×${(E.hexaPower(hx)/E.hexaRef(A.opt.refFrag||2000,hx._j)).toFixed(2)}입니다.`:' 6차 정보가 없어 스킬 차이는 넣지 못했습니다.'}${pt>1?' 챌린저스 점수는 1인 격파만 인정됩니다.':''}</p>
   <p class="mute">배율 100%가 솔로 컷입니다. 필요 전투력은 공략 글의 솔로 컷에 직업 보정 ${k}배를 곱했고, 그 컷은 처음부터 체크된 네 가지 도핑을 쓰고 노블은 없으며 보스보다 5레벨 높고 방어율 무시 95%와 요구 포스를 채운 상태로 봅니다. '추정'은 비슷한 보스로 어림한 값입니다.</p>
   <div class="scroll"><table><thead><tr><th>1인 격파</th><th class="n">점수</th><th class="n">필요 전투력</th><th class="n">배율</th><th>지금 상태</th></tr></thead><tbody>${E.BOSS.slice().sort((a,b)=>a.cut-b.cut).map(row).join('')}</tbody></table></div>`;
-  const keep=()=>{cs.set('opt',A.opt);const y=scrollY;boss();scrollTo(0,y)};document.querySelectorAll('[data-buff]').forEach(e=>e.onchange=()=>{const s=buffSet();e.checked?s.add(e.dataset.buff):s.delete(e.dataset.buff);A.opt.buffs=[...s];keep()});$('#noble').onchange=e=>{A.opt.noble=Math.max(0,Math.min(45,E.num(e.target.value)));keep()};$('#party').onchange=e=>{A.opt.party=+e.target.value;keep()};
+  const keep=()=>{cs.set('opt',A.opt);const y=scrollY;boss();scrollTo(0,y)};document.querySelectorAll('[data-buff]').forEach(e=>e.onchange=()=>{const s=buffSet();e.checked?s.add(e.dataset.buff):s.delete(e.dataset.buff);A.opt.buffs=[...s];keep()});$('#nbox').ontoggle=e=>{A.nbOpen=e.target.open};document.querySelectorAll('[data-nb]').forEach(e=>e.onchange=()=>{const [w,key]=e.dataset.nb.split('.'),v=e.value.trim(),o={now:{...nb.now},to:{...nb.to}};if(v==='')delete o[w][key];else o[w][key]=Math.max(0,Math.min(15,Math.round(E.num(v))));A.opt.nb=o;delete A.opt.noble;keep()});$('#party').onchange=e=>{A.opt.party=+e.target.value;keep()};
   document.querySelectorAll('[data-boss]').forEach(e=>e.onchange=()=>{const b=E.BOSS.find(x=>x.id===e.dataset.boss);if(e.checked)A.done.add(b.id);else E.BOSS.filter(x=>x.name===b.name&&E.ORDER[x.diff]>=E.ORDER[b.diff]).forEach(x=>A.done.delete(x.id));cs.set('done',[...A.done]);const y=scrollY;boss();scrollTo(0,y)});
 }
 function calib(){
