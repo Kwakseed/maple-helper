@@ -1149,6 +1149,12 @@ async function call(path,q){
   return j;
 }
 const RERR={OPENAPI00007:'이 페이지가 오늘 쓸 수 있는 조회 횟수를 다 썼거나 지금 사람이 몰렸습니다. 잠시 뒤 다시 시도하거나, 아래에 본인 API 키를 넣으면 바로 쓸 수 있습니다.',RELAY_BUSY:'짧은 시간에 너무 많이 불러왔습니다. 한 시간쯤 뒤 다시 시도하거나, 아래에 본인 API 키를 넣어 주세요.'};
+/* 몇 명이 쓰는지 세려고 이 브라우저에 만든 임의 번호. 주소 끝에 ?mine=1을 붙여 한 번 열면 그 기기는 세지 않는다(?mine=0이면 다시 센다) */
+function visitor(){
+  if(store.get('mine',0))return 'me';
+  let v=store.get('vid','');if(!/^[a-z0-9]{12}$/.test(v)){v=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>(x%36).toString(36)).join('');store.set('vid',v)}
+  return v;
+}
 /* 키가 없는 방문자는 중계 서버로 한 번에 받는다. 같은 캐릭터는 15분 동안 받아 둔 것을 다시 쓴다 */
 async function relay(nick){
   const c=store.get('last',null);if(c&&c.nick===nick&&Date.now()-c.t<9e5)return c;
@@ -1156,7 +1162,7 @@ async function relay(nick){
   let r=null;
   for(let i=0;i<3;i++){
     if(i)await new Promise(k=>setTimeout(k,1200*i));
-    try{r=await fetch(`${RELAY}/character?${new URLSearchParams({name:nick})}`)}catch{r=null;continue}
+    try{r=await fetch(`${RELAY}/character?${new URLSearchParams({name:nick,v:visitor()})}`)}catch{r=null;continue}
     if(r.status<500||!/RELAY_UPSTREAM/.test(await r.clone().text()))break;
   }
   if(!r)throw Object.assign(new Error('조회 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도하거나, 아래에 본인 API 키를 넣어 주세요.'),{ask:1});
@@ -1227,7 +1233,7 @@ function setup(open){
   $('#main').innerHTML=RELAY?`<section class="setup"><h2>캐릭터 닉네임을 입력하세요</h2>
   <form id="start" class="startrow"><input id="nick2" placeholder="캐릭터 닉네임" aria-label="캐릭터 닉네임" autocomplete="off" value="${esc($('#nick').value)}"><button class="main">불러오기</button></form>
   ${favList()}
-  <p class="mute">가입이나 API 키는 필요 없습니다. 닉네임은 이 페이지의 조회 서버를 거쳐 넥슨으로 전송되고, 받은 결과는 15분 동안 다시 씁니다.</p>
+  <p class="mute">가입이나 API 키는 필요 없습니다. 닉네임은 이 페이지의 조회 서버를 거쳐 넥슨으로 전송되고, 받은 결과는 15분 동안 다시 씁니다. 몇 명이 쓰는지 세려고 이 브라우저에 만든 임의 번호도 함께 보내며, 닉네임과 묶어 저장하지 않습니다.</p>
   <button id="demo">예시 캐릭터로 둘러보기</button>
   <details class="own"${open?' open':''}><summary>내 API 키로 쓰기(선택)</summary><p>조회 횟수가 다 찼을 때도 쓸 수 있고, 이번 주 보스 처치 기록은 본인 키로 불러올 때만 보입니다.</p>${own}${forget}</details></section>`
   :`<section class="setup"><h2>API 키를 한 번만 등록하면 됩니다</h2>${own}${A.key?favList():''}
@@ -1576,6 +1582,7 @@ $('#keybtn').onclick=()=>view('setup',true);
 $('#home').onclick=()=>{say('');view('setup');scrollTo(0,0)};
 /* 늘 첫 화면에서 시작한다. 마지막에 본 닉네임은 칸에 미리 채워 둔다 */
 view('setup');
+{const q=new URLSearchParams(location.search).get('mine');if(q==='1'||q==='0'){q==='1'?store.set('mine',1):store.del('mine');history.replaceState(null,'',location.pathname);say(q==='1'?(store.get('mine',0)?'이 브라우저는 이제 사용 집계에서 빠집니다.':'이 브라우저에 저장할 수 없어 집계에서 빼지 못했습니다.'):'이 브라우저를 다시 사용 집계에 넣습니다.')}}
 </script>
 </body>
 </html>
